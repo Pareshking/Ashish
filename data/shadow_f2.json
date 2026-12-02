@@ -4,49 +4,49 @@
  "live_from": "2026-11",
  "months": {
   "2026-01": {
-   "f2_book": 0.208583,
+   "f2_book": 0.20858,
    "live_book": 0.15725,
    "benchmark": 0.012881,
    "replayed": true,
    "recorded_on": "2026-11-11"
   },
   "2026-02": {
-   "f2_book": 0.042878,
+   "f2_book": 0.042877,
    "live_book": 0.064508,
    "benchmark": -0.008642,
    "replayed": true,
    "recorded_on": "2026-11-11"
   },
   "2026-03": {
-   "f2_book": -0.055919,
+   "f2_book": -0.055917,
    "live_book": -0.067054,
    "benchmark": -0.04938,
    "replayed": true,
    "recorded_on": "2026-11-11"
   },
   "2026-04": {
-   "f2_book": 0.199277,
+   "f2_book": 0.199238,
    "live_book": 0.135547,
    "benchmark": 0.105053,
    "replayed": true,
    "recorded_on": "2026-11-11"
   },
   "2026-05": {
-   "f2_book": 0.074392,
+   "f2_book": 0.074358,
    "live_book": 0.039162,
    "benchmark": 0.052626,
    "replayed": true,
    "recorded_on": "2026-11-11"
   },
   "2026-06": {
-   "f2_book": 0.074923,
+   "f2_book": 0.074919,
    "live_book": 0.040406,
    "benchmark": -0.010293,
    "replayed": true,
    "recorded_on": "2026-11-11"
   },
   "2026-07": {
-   "f2_book": -0.139156,
+   "f2_book": -0.139154,
    "live_book": -0.11125,
    "benchmark": 0.000348,
    "replayed": true,
@@ -72,12 +72,19 @@
    "benchmark": -0.009061,
    "replayed": true,
    "recorded_on": "2026-11-11"
+  },
+  "2026-11": {
+   "f2_book": -0.074778,
+   "live_book": -0.07417,
+   "benchmark": -0.03017,
+   "replayed": false,
+   "recorded_on": "2026-12-02"
   }
  },
  "log": [],
  "totals": {
-  "live_book": 0.275705,
-  "f2_book": 0.491457,
-  "benchmark": 0.114835
+  "live_book": 0.181086,
+  "f2_book": 0.379837,
+  "benchmark": 0.081201
  }
 }

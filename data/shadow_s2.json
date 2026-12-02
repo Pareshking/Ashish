@@ -91,12 +91,21 @@
    "french_vintage": "202609",
    "note": "",
    "recorded_on": "2026-11-10"
+  },
+  "2026-11": {
+   "weight": 0.5341,
+   "strategy": -0.07417,
+   "benchmark": -0.03017,
+   "shadow": -0.053701,
+   "french_vintage": "202609",
+   "note": "",
+   "recorded_on": "2026-12-02"
   }
  },
  "log": [],
  "totals": {
-  "strategy": 0.275705,
-  "shadow": 0.253704,
-  "benchmark": 0.114835
+  "strategy": 0.181086,
+  "shadow": 0.186379,
+  "benchmark": 0.081201
  }
 }

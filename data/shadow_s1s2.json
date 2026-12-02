@@ -112,13 +112,24 @@
    "note": "",
    "replayed": true,
    "recorded_on": "2026-11-10"
+  },
+  "2026-11": {
+   "weight": 0.5341,
+   "s1_book": -0.070671,
+   "live_book": -0.07417,
+   "benchmark": -0.03017,
+   "shadow": -0.051833,
+   "french_vintage": "202609",
+   "note": "",
+   "replayed": false,
+   "recorded_on": "2026-12-02"
   }
  },
  "log": [],
  "totals": {
-  "live_book": 0.275705,
-  "s1_book": 0.443697,
-  "shadow": 0.373524,
-  "benchmark": 0.114835
+  "live_book": 0.181086,
+  "s1_book": 0.341669,
+  "shadow": 0.30233,
+  "benchmark": 0.081201
  }
 }

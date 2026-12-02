@@ -122,6 +122,17 @@
       "data_as_of": "2026-11-09",
       "struck_on": "2026-11-10",
       "replayed": true
+    },
+    "2026-11": {
+      "strategy": -0.07417,
+      "benchmark": -0.03017,
+      "alpha": -0.044,
+      "origin": "recorded",
+      "universe": "point_in_time",
+      "finalized_on": "2026-12-02",
+      "config": "946ea8e650e9",
+      "data_as_of": "2026-12-01",
+      "struck_on": "2026-12-02"
     }
   },
   "price_basis": "yahoo_split_adjusted_dividends_from_actions",
