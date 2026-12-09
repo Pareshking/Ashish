@@ -3503,6 +3503,15 @@
         "TECH",
         "VAL"
       ]
+    },
+    {
+      "date": "2026-12-09",
+      "added": [
+        "RUSHB"
+      ],
+      "removed": [
+        "CWEN-A"
+      ]
     }
   ],
   "aliases": {
@@ -10058,6 +10067,15 @@
           "removed": [
             "LEG",
             "PAYC"
+          ]
+        },
+        {
+          "date": "2026-12-09",
+          "added": [
+            "RUSHB"
+          ],
+          "removed": [
+            "CWEN-A"
           ]
         }
       ]
