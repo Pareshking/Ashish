@@ -3512,6 +3512,15 @@
       "removed": [
         "CWEN-A"
       ]
+    },
+    {
+      "date": "2026-12-10",
+      "added": [
+        "FRSH"
+      ],
+      "removed": [
+        "BLFS"
+      ]
     }
   ],
   "aliases": {
@@ -10076,6 +10085,15 @@
           ],
           "removed": [
             "CWEN-A"
+          ]
+        },
+        {
+          "date": "2026-12-10",
+          "added": [
+            "FRSH"
+          ],
+          "removed": [
+            "BLFS"
           ]
         }
       ]
