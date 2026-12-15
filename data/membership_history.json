@@ -3521,6 +3521,17 @@
       "removed": [
         "BLFS"
       ]
+    },
+    {
+      "date": "2026-12-15",
+      "added": [
+        "OLN",
+        "TXCP",
+        "WK"
+      ],
+      "removed": [
+        "QRVO"
+      ]
     }
   ],
   "aliases": {
@@ -7874,6 +7885,13 @@
             "TCBI",
             "VAL"
           ]
+        },
+        {
+          "date": "2026-12-15",
+          "added": [
+            "TXCP"
+          ],
+          "removed": []
         }
       ]
     },
@@ -10094,6 +10112,16 @@
           ],
           "removed": [
             "BLFS"
+          ]
+        },
+        {
+          "date": "2026-12-15",
+          "added": [
+            "OLN",
+            "WK"
+          ],
+          "removed": [
+            "QRVO"
           ]
         }
       ]
