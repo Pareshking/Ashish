@@ -3532,6 +3532,15 @@
       "removed": [
         "QRVO"
       ]
+    },
+    {
+      "date": "2026-12-16",
+      "added": [
+        "HHH"
+      ],
+      "removed": [
+        "ACA"
+      ]
     }
   ],
   "aliases": {
@@ -10122,6 +10131,15 @@
           ],
           "removed": [
             "QRVO"
+          ]
+        },
+        {
+          "date": "2026-12-16",
+          "added": [
+            "HHH"
+          ],
+          "removed": [
+            "ACA"
           ]
         }
       ]
