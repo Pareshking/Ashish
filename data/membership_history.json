@@ -3557,6 +3557,16 @@
         "LXP",
         "RAMP"
       ]
+    },
+    {
+      "date": "2026-12-23",
+      "added": [
+        "LNG"
+      ],
+      "removed": [
+        "ARE",
+        "MOS"
+      ]
     }
   ],
   "aliases": {
@@ -6221,6 +6231,17 @@
             "AES",
             "TECH"
           ]
+        },
+        {
+          "date": "2026-12-23",
+          "added": [
+            "LNG",
+            "ROIV"
+          ],
+          "removed": [
+            "ARE",
+            "MOS"
+          ]
         }
       ]
     },
@@ -7917,6 +7938,13 @@
             "TXCP"
           ],
           "removed": []
+        },
+        {
+          "date": "2026-12-23",
+          "added": [],
+          "removed": [
+            "ROIV"
+          ]
         }
       ]
     },
