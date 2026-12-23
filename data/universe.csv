@@ -12,7 +12,6 @@ ABCB,ABCB,Ameris Bancorp,Financials,Regional Banks,S&P 600,0000351569,2026-12-22
 ABG,ABG,Asbury Automotive Group,Consumer Discretionary,Automotive Retail,S&P 600,0001144980,2026-12-22
 ABM,ABM,"ABM Industries, Inc.",Industrials,Environmental & Facilities Services,S&P 600,0000771497,2026-12-22
 ABNB,ABNB,Airbnb,Consumer Discretionary,"Hotels, Resorts & Cruise Lines",S&P 500,0001559720,2026-12-22
-ABR,ABR,Arbor Realty Trust,Financials,Mortgage REITs,S&P 600,0001253986,2026-12-22
 ABT,ABT,Abbott Laboratories,Health Care,Health Care Equipment,S&P 500,0000001800,2026-12-22
 ACAD,ACAD,Acadia Pharmaceuticals,Health Care,Pharmaceuticals,S&P 600,0001070494,2026-12-22
 ACGL,ACGL,Arch Capital Group,Financials,Property & Casualty Insurance,S&P 500,0000947484,2026-12-22
@@ -137,6 +136,7 @@ AVA,AVA,Avista Corporation,Utilities,Multi-Utilities,S&P 600,0000104918,2026-12-
 AVAV,AVAV,AeroVironment,Industrials,Aerospace & Defense,S&P 400,,2026-12-22
 AVGO,AVGO,Broadcom,Information Technology,Semiconductors,S&P 500,0001730168,2026-12-22
 AVNT,AVNT,Avient,Materials,Specialty Chemicals,S&P 400,,2026-12-22
+AVPT,AVPT,AvePoint,Information Technology,Systems Software,S&P 600,0001777921,2026-12-22
 AVT,AVT,Avnet,Information Technology,Technology Distributors,S&P 400,,2026-12-22
 AVTR,AVTR,Avantor,Health Care,Life Sciences Tools & Services,S&P 400,,2026-12-22
 AVY,AVY,Avery Dennison,Materials,Paper & Plastic Packaging Products & Materials,S&P 500,0000008818,2026-12-22
@@ -669,6 +669,7 @@ HUBB,HUBB,Hubbell Incorporated,Industrials,Industrial Machinery & Supplies & Com
 HUBG,HUBG,"Hub Group, Inc.",Industrials,Air Freight & Logistics,S&P 600,0000940942,2026-12-22
 HUBS,HUBS,HubSpot,Information Technology,Application Software,S&P 400,,2026-12-22
 HUM,HUM,Humana,Health Care,Managed Health Care,S&P 500,0000049071,2026-12-22
+HURN,HURN,Huron Consulting Group,Industrials,Research & Consulting Services,S&P 600,0001289848,2026-12-22
 HWC,HWC,Hancock Whitney,Financials,Regional Banks,S&P 400,,2026-12-22
 HWKN,HWKN,"Hawkins, Inc.",Materials,Commodity Chemicals,S&P 600,0000046250,2026-12-22
 HWM,HWM,Howmet Aerospace,Industrials,Aerospace & Defense,S&P 500,0000004281,2026-12-22
@@ -693,7 +694,6 @@ IIPR,IIPR,"Innovative Industrial Properties, Inc.",Real Estate,Industrial REITs,
 ILMN,ILMN,"Illumina, Inc.",Health Care,Life Sciences Tools & Services,S&P 500,0001110803,2026-12-22
 INCY,INCY,Incyte,Health Care,Biotechnology,S&P 500,0000879169,2026-12-22
 INDB,INDB,Independent Bank Corp.,Financials,Regional Banks,S&P 600,0000776901,2026-12-22
-INDV,INDV,Indivior,Health Care,Pharmaceuticals,S&P 600,0001625297,2026-12-22
 INGR,INGR,Ingredion,Consumer Staples,Agricultural Products & Services,S&P 400,,2026-12-22
 INSP,INSP,"Inspire Medical Systems, Inc.",Health Care,Health Care Equipment,S&P 600,0001609550,2026-12-22
 INSW,INSW,"International Seaways, Inc.",Energy,Oil & Gas Storage & Transportation,S&P 600,0001679049,2026-12-22
@@ -806,6 +806,7 @@ LNC,LNC,Lincoln Financial,Financials,Multi-line Insurance,S&P 600,0000059558,202
 LNN,LNN,Lindsay Corporation,Materials,Agricultural & Farm Machinery,S&P 600,0000836157,2026-12-22
 LNT,LNT,Alliant Energy,Utilities,Electric Utilities,S&P 500,0000352541,2026-12-22
 LNTH,LNTH,Lantheus Holdings,Health Care,Health Care Supplies,S&P 400,,2026-12-22
+LOAR,LOAR,"Loar Holdings, Inc.",Industrials,Aerospace & Defense,S&P 600,0002000178,2026-12-22
 LOPE,LOPE,Grand Canyon Education,Consumer Discretionary,Education Services,S&P 400,,2026-12-22
 LOW,LOW,Lowe's,Consumer Discretionary,Home Improvement Retail,S&P 500,0000060667,2026-12-22
 LPG,LPG,Dorian LPG Ltd.,Energy,Oil & Gas Storage & Transportation,S&P 600,0001596993,2026-12-22
@@ -823,7 +824,6 @@ LUMN,LUMN,Lumen Technologies,Communication Services,Alternative Carriers,S&P 600
 LUV,LUV,Southwest Airlines,Industrials,Passenger Airlines,S&P 500,0000092380,2026-12-22
 LVS,LVS,Las Vegas Sands,Consumer Discretionary,Casinos & Gaming,S&P 500,0001300514,2026-12-22
 LW,LW,Lamb Weston,Consumer Staples,Packaged Foods & Meats,S&P 600,0001679273,2026-12-22
-LXP,LXP,Lexington Realty Trust,Real Estate,Diversified REITs,S&P 600,0000910108,2026-12-22
 LYB,LYB,LyondellBasell,Materials,Specialty Chemicals,S&P 500,0001489393,2026-12-22
 LYFT,LYFT,"Lyft, Inc.",Industrials,Passenger Ground Transportation,S&P 600,0001759509,2026-12-22
 LYV,LYV,Live Nation Entertainment,Communication Services,Movies & Entertainment,S&P 500,0001335258,2026-12-22
@@ -861,6 +861,7 @@ META,META,Meta Platforms,Communication Services,Interactive Media & Services,S&P
 MFP,MFP,"Midera Food Processing, Inc.",Industrials,Industrial Machinery & Supplies & Components,S&P 600,0002088281,2026-12-22
 MGEE,MGEE,"MGE Energy, Inc.",Utilities,Electric Utilities,S&P 600,0001161728,2026-12-22
 MGM,MGM,MGM Resorts,Consumer Discretionary,Casinos & Gaming,S&P 500,0000789570,2026-12-22
+MGRC,MGRC,McGrath RentCorp,Industrials,Environmental & Facilities Services,S&P 600,0000752714,2026-12-22
 MGY,MGY,"Magnolia Oil & Gas, Corp.",Energy,Oil & Gas Exploration & Production,S&P 600,0001698990,2026-12-22
 MHK,MHK,Mohawk Industries,Consumer Discretionary,Home Furnishings,S&P 600,0000851968,2026-12-22
 MHO,MHO,"M/I Homes, Inc.",Consumer Discretionary,Homebuilding,S&P 600,0000799292,2026-12-22
@@ -899,6 +900,7 @@ MSCI,MSCI,MSCI,Financials,Financial Exchanges & Data,S&P 500,0001408198,2026-12-
 MSEX,MSEX,Middlesex Water Company,Utilities,Water Utilities,S&P 600,0000066004,2026-12-22
 MSFT,MSFT,Microsoft,Information Technology,Systems Software,S&P 500,0000789019,2026-12-22
 MSGK,MSGK,MSG Knickerbockers Corp.,Communication Services,Movies & Entertainment,S&P 600,0001636519,2026-12-22
+MSGR,MSGR,MSG Rangers Corp.,Communication Services,Movies & Entertainment,S&P 600,0002132873,2026-12-22
 MSI,MSI,Motorola Solutions,Information Technology,Communications Equipment,S&P 500,0000068505,2026-12-22
 MSM,MSM,MSC Industrial Direct,Industrials,Trading Companies & Distributors,S&P 400,,2026-12-22
 MTB,MTB,M&T Bank,Financials,Regional Banks,S&P 500,0000036270,2026-12-22
@@ -1117,7 +1119,6 @@ QNST,QNST,"QuinStreet, Inc.",Communication Services,Interactive Media & Services
 QTWO,QTWO,"Q2 Holdings, Inc.",Information Technology,Application Software,S&P 600,0001410384,2026-12-22
 R,R,Ryder,Industrials,Cargo Ground Transportation,S&P 400,,2026-12-22
 RAL,RAL,Ralliant Corp,Information Technology,Electronic Equipment & Instruments,S&P 600,0002041385,2026-12-22
-RAMP,RAMP,"LiveRamp Holdings, Inc.",Information Technology,Application Software,S&P 600,0000733269,2026-12-22
 RBA,RBA,RB Global,Industrials,Diversified Support Services,S&P 400,,2026-12-22
 RBC,RBC,RBC Bearings,Industrials,Industrial Machinery & Supplies & Components,S&P 400,,2026-12-22
 RCL,RCL,Royal Caribbean Group,Consumer Discretionary,"Hotels, Resorts & Cruise Lines",S&P 500,0000884887,2026-12-22
@@ -1268,7 +1269,7 @@ STWD,STWD,Starwood Property Trust,Financials,Mortgage REITs,S&P 400,,2026-12-22
 STX,STX,Seagate Technology,Information Technology,"Technology Hardware, Storage & Peripherals",S&P 500,0001137789,2026-12-22
 STZ,STZ,Constellation Brands,Consumer Staples,Distillers & Vintners,S&P 500,0000016918,2026-12-22
 SUI,SUI,Sun Communities,Real Estate,Single-Family Residential REITs,S&P 400,,2026-12-22
-SUPN,SUPN,"Supernus, Inc.",Health Care,Pharmaceuticals,S&P 600,0001356576,2026-12-22
+SUPN,SUPN,"Supernus, Inc",Health Care,Pharmaceuticals,S&P 600,0001625297,2026-12-22
 SW,SW,Smurfit Westrock,Materials,Paper & Plastic Packaging Products & Materials,S&P 500,0002005951,2026-12-22
 SWK,SWK,Stanley Black & Decker,Industrials,Industrial Machinery & Supplies & Components,S&P 500,0000093556,2026-12-22
 SWKS,SWKS,Skyworks Solutions,Information Technology,Semiconductors,S&P 500,0000004127,2026-12-22

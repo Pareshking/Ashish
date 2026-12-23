@@ -139,6 +139,7 @@ AVA,Utilities,2026-12-22
 AVAV,Industrials,2026-12-22
 AVGO,Information Technology,2026-12-22
 AVNT,Materials,2026-12-22
+AVPT,Information Technology,2026-12-22
 AVT,Information Technology,2026-12-22
 AVTR,Health Care,2026-12-22
 AVY,Materials,2026-12-22
@@ -674,6 +675,7 @@ HUBB,Industrials,2026-12-22
 HUBG,Industrials,2026-12-22
 HUBS,Information Technology,2026-12-22
 HUM,Health Care,2026-12-22
+HURN,Industrials,2026-12-22
 HWC,Financials,2026-12-22
 HWKN,Materials,2026-12-22
 HWM,Industrials,2026-12-22
@@ -812,6 +814,7 @@ LNC,Financials,2026-12-22
 LNN,Materials,2026-12-22
 LNT,Utilities,2026-12-22
 LNTH,Health Care,2026-12-22
+LOAR,Industrials,2026-12-22
 LOPE,Consumer Discretionary,2026-12-22
 LOW,Consumer Discretionary,2026-12-22
 LPG,Energy,2026-12-22
@@ -867,6 +870,7 @@ META,Communication Services,2026-12-22
 MFP,Industrials,2026-12-22
 MGEE,Utilities,2026-12-22
 MGM,Consumer Discretionary,2026-12-22
+MGRC,Industrials,2026-12-22
 MGY,Energy,2026-12-22
 MHK,Consumer Discretionary,2026-12-22
 MHO,Consumer Discretionary,2026-12-22
@@ -905,6 +909,7 @@ MSCI,Financials,2026-12-22
 MSEX,Utilities,2026-12-22
 MSFT,Information Technology,2026-12-22
 MSGK,Communication Services,2026-12-22
+MSGR,Communication Services,2026-12-22
 MSI,Information Technology,2026-12-22
 MSM,Industrials,2026-12-22
 MTB,Financials,2026-12-22

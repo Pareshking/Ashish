@@ -3541,6 +3541,22 @@
       "removed": [
         "ACA"
       ]
+    },
+    {
+      "date": "2026-12-22",
+      "added": [
+        "AVPT",
+        "HURN",
+        "LOAR",
+        "MGRC",
+        "MSGR"
+      ],
+      "removed": [
+        "ABR",
+        "INDV",
+        "LXP",
+        "RAMP"
+      ]
     }
   ],
   "aliases": {
@@ -10140,6 +10156,22 @@
           ],
           "removed": [
             "ACA"
+          ]
+        },
+        {
+          "date": "2026-12-22",
+          "added": [
+            "AVPT",
+            "HURN",
+            "LOAR",
+            "MGRC",
+            "MSGR"
+          ],
+          "removed": [
+            "ABR",
+            "INDV",
+            "LXP",
+            "RAMP"
           ]
         }
       ]
