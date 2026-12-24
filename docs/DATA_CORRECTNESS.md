@@ -257,7 +257,9 @@ under 3 minutes, one close (JBLU, a cent) different from Yahoo's.
 
 **The weekly cross-check** failed in November on former members compared after they
 left the index, some under a reused ticker (WOLF, PARA, SPWR). It now stops
-where the price audit does.
+where the price audit does, and compares a former member on one share basis (RC,
+exactly 10 times apart after a later split). Run from GitHub on 24 Dec it passed:
+Nasdaq.com answers its runners too.
 
 ## Decisions
 

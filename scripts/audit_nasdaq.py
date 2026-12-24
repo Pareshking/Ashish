@@ -56,9 +56,15 @@ def exceptions() -> dict[str, pd.Timestamp]:
 
 
 def compare(stored: pd.Series, official: pd.Series, before: pd.Timestamp | None = None,
-            recent_from: pd.Timestamp | None = None) -> dict:
+            recent_from: pd.Timestamp | None = None, former: bool = False) -> dict:
     """``recent_from``: the first session of the window the site reads. A former
-    member's own last 400 rows are not that window."""
+    member's own last 400 rows are not that window.
+
+    ``former``: put the two series on one share basis at their last common
+    session first. A former member is no longer refreshed, so a split after it
+    left is in Nasdaq.com's history and not in ours (RC, exactly 10 times on
+    every session, Dec 2026); its returns, which are what is read, are the same.
+    An event inside the history, or another company, still disagrees."""
     excluded = 0
     if before is not None:
         excluded = int((stored.index < before).sum())
@@ -66,6 +72,8 @@ def compare(stored: pd.Series, official: pd.Series, before: pd.Timestamp | None 
     j = pd.concat([stored.rename("ours"), official.rename("nasdaq")], axis=1, join="inner").dropna()
     if j.empty:
         return {"compared": 0, "within": 0, "worst_date": "", "worst_pct": float("nan"), "ours_only": len(stored), "nasdaq_only": len(official)}
+    if former:
+        j["nasdaq"] *= j["ours"].iloc[-1] / j["nasdaq"].iloc[-1]
     d = (j["ours"] / j["nasdaq"] - 1).abs()
     w = d.idxmax()
     rec = d.iloc[-RECENT:] if recent_from is None else d[d.index >= recent_from]
@@ -108,6 +116,7 @@ def main(argv=None) -> int:
         syms = syms[: args.sample]
 
     ex = exceptions()
+    current = set(pd.read_csv(os.path.join(ROOT, "data", "universe.csv"))["Yahoo"])
     rows = []
     # A checkpoint, so a long --all run that is stopped resumes where it was.
     os.makedirs(os.path.join(ROOT, "reports"), exist_ok=True)
@@ -120,7 +129,7 @@ def main(argv=None) -> int:
     for i, sym in enumerate(syms):
         try:
             off = nasdaq_history(sym, start, str(today))
-            res = compare(close[sym].dropna() if sym in close else pd.Series(dtype=float), off, ex.get(sym), recent_from)
+            res = compare(close[sym].dropna() if sym in close else pd.Series(dtype=float), off, ex.get(sym), recent_from, sym not in current)
             res["error"] = "" if len(off) else "no rows"
         except Exception as exc:  # noqa: BLE001
             res = {"compared": 0, "within": 0, "error": f"{type(exc).__name__}"}
