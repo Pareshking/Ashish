@@ -38,8 +38,12 @@ jobs:
         run: python scripts/sync_universe.py
       - name: Prices (Yahoo, NYSE sessions only)
         run: python scripts/sync_prices.py
-      - name: Market caps (Nasdaq screener, Yahoo fallback)
-        run: python scripts/sync_market_caps.py || echo "::warning::Market caps not refreshed; the committed file is used."
+      # Nasdaq down: the last share counts are carried forward. A failure here
+      # does not stop the prices, but fails the run at the end.
+      - name: Market caps (Nasdaq screener, else the last share counts)
+        id: mcaps
+        continue-on-error: true
+        run: python scripts/sync_market_caps.py
       - name: All-time highs carried forward
         run: python scripts/build_ath.py
       - name: Price audit
@@ -88,8 +92,8 @@ jobs:
           if-no-files-found: ignore
       # Last, after the data is committed: an audit finding fails the run so the
       # failure alert opens an issue.
-      - name: Fail on audit findings or a failed precompute
-        if: steps.audit.outcome == 'failure' || steps.precompute.outcome == 'failure'
+      - name: Fail on audit findings, failed market caps or a failed precompute
+        if: steps.audit.outcome == 'failure' || steps.mcaps.outcome == 'failure' || steps.precompute.outcome == 'failure'
         run: |
-          echo "::error::audit=${{ steps.audit.outcome }} precompute=${{ steps.precompute.outcome }}; see the artifacts and the log."
+          echo "::error::audit=${{ steps.audit.outcome }} mcaps=${{ steps.mcaps.outcome }} precompute=${{ steps.precompute.outcome }}; see the artifacts and the log."
           exit 1

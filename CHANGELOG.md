@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased: market caps move again
+
+- The site showed "Market caps · 16 Dec" while its prices were current to 23 Dec: Nasdaq's screener had stopped answering the nightly job. Market caps now carry the last share counts forward (restated for splits) at the latest close when Nasdaq does not answer, and the run fails if that lasts more than 30 days.
+- The market-cap and all-time-high dates follow the data without a restart of the site; before, the first date a running site saw stayed until it restarted.
+
 ## Unreleased: the site is kept awake
 
 - A browser visits the site every six hours and wakes it if Streamlit has put it to sleep, so a reader no longer meets the "This app has gone to sleep" page. A visit that cannot wake it opens an issue.
