@@ -3,7 +3,7 @@
 How the US data is sourced and checked, what was decided, and what is known
 not to be checked. Update with every change to a source or a rule.
 
-_Last updated: 2026-11-10_
+_Last updated: 2026-12-24_
 
 ## Sources
 
@@ -197,6 +197,26 @@ decided (10 Nov 2026) to commit it with the repository made private
 (`scripts/import_former_members_jb.py`; each symbol's sources in
 data/former_members.csv). After the import, S&P 500 member-months priced:
 99.0% for 2010-2019 (84.7% before) and 99.0% for 2020-2026 (98.5%).
+
+## Market caps without Nasdaq (24 Dec 2026, TODO B48)
+
+Every nightly run read from 22 to 24 Dec (6) hit a read timeout on Nasdaq.com's
+screener, and `data/market_caps.csv` last changed in the run of 17 Dec 02:54
+UTC. The workflow turned that into a warning, so the file stayed at 16 Dec.
+From a development session the same request also fails, while a client with a
+browser's TLS handshake was answered once, in 0.4 s: the likely cause is bot
+filtering, not confirmed for GitHub's runners.
+
+- **Fallback: the last share counts, at the latest close.** Splits after the
+  file's close are applied; a fractional "split" (a spin-off) is not.
+  `SharesAsOf` keeps the count's own date; `AsOf` is the close's.
+- **Not Yahoo for the whole list:** of 1,402 members compared, 95.9% were within
+  1% of Nasdaq's count but 27 were more than 10% away, mostly dual-class
+  companies (TKO 0.38, RYAN 0.48, CVNA 0.66), and 83 more were rate-limited.
+  WMB (0.49) is not explained by share classes; which source is right is not
+  checked.
+- Limit: buybacks and issues since `SharesAsOf` are missing. After 30 days the
+  run fails.
 
 ## Decisions
 

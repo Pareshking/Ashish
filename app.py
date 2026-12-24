@@ -132,19 +132,20 @@ _editorial_style()
 # Seed freshness dates from committed repo files so the ribbon always has
 # something to show even before the loaders run (or on warm-cache reruns
 # where cached loader bodies don't re-execute and can't re-note the facts).
-# The loaders overwrite these with live dates when they run cold.
+# Noted on every run: the facts outlive the run, and Streamlit Cloud pulls the
+# nightly commit without restarting, so a date noted once would never move.
 try:
     import os as _os
     _snap = pd.read_csv(REPO_MCAP_FILE) if _os.path.exists(REPO_MCAP_FILE) else None
     if _snap is not None and "AsOf" in _snap.columns and len(_snap):
-        _d = str(_snap["AsOf"].iloc[0]).strip()
-        if _d and "mcap_as_of" not in metrics.snapshot().get("facts", {}):
+        _d = str(_snap["AsOf"].dropna().astype(str).max()).strip()
+        if _d and _d != "nan":
             metrics.note("mcap_as_of", _d)
             metrics.note("mcap_path", "repo_snapshot")
     _ath = pd.read_csv(REPO_ATH_FILE) if _os.path.exists(REPO_ATH_FILE) else None
     if _ath is not None and "AsOf" in _ath.columns and len(_ath):
-        _d = str(_ath["AsOf"].iloc[0]).strip()
-        if _d and "ath_as_of" not in metrics.snapshot().get("facts", {}):
+        _d = str(_ath["AsOf"].dropna().astype(str).max()).strip()
+        if _d and _d != "nan":
             metrics.note("ath_as_of", _d)
             metrics.note("ath_path", "repo_snapshot")
 except Exception as _exc:
