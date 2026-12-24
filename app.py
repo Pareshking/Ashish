@@ -205,7 +205,7 @@ _symbols_hash = pipeline.symbols_fingerprint
 
 
 @st.cache_data(show_spinner=False, ttl=3600)
-def load_mcaps_cached(sym_key: str, _symbols: list[str]) -> pd.Series:
+def load_mcaps_cached(sym_key: str, _symbols: list[str], file_stamp: int = 0) -> pd.Series:
     metrics.incr("memo_miss_market_caps")
     return fetch_market_caps(list(_symbols), force_refresh=False)
 
@@ -478,7 +478,7 @@ def _store_revision() -> str:
 
     parts = []
     root = Path(PRICES_FILE)
-    for path in sorted(list(root.glob("*")) + list(root.glob("daily/*"))):
+    for path in sorted(list(root.glob("*")) + list(root.glob("daily/*")) + [root.parent / "price_corrections.csv"]):
         try:
             st_ = path.stat()
             parts.append(f"{path.name}:{st_.st_mtime_ns}:{st_.st_size}")
@@ -637,7 +637,11 @@ def load_all_data(indices: list[str], system: str = SYSTEM_750):
     sym_key = _symbols_hash(symbols)
 
     def _mcaps_for_system() -> pd.Series:
-        return load_mcaps_cached(sym_key, symbols)
+        # Keyed on the file too, so the caps change when their date does.
+        import os
+
+        stamp = os.stat(REPO_MCAP_FILE).st_mtime_ns if os.path.exists(REPO_MCAP_FILE) else 0
+        return load_mcaps_cached(sym_key, symbols, stamp)
 
     # mcaps + regime have no dependency on price_history — submit them to
     # background threads so the three fetches overlap on cold start.

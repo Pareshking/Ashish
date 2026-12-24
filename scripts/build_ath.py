@@ -1,7 +1,7 @@
 """Build or carry forward data/all_time_highs.csv.
 
   python scripts/build_ath.py --full   # Yahoo's whole history (once, ~6 min)
-  python scripts/build_ath.py          # nightly: max(file, store highs)
+  python scripts/build_ath.py          # nightly: the store's highs, and the file's from before the store
 """
 
 from __future__ import annotations
@@ -19,8 +19,8 @@ from src.loaders import ath_loader  # noqa: E402
 from src.loaders import price_store as ps  # noqa: E402
 
 
-def from_store() -> pd.DataFrame:
-    long = ps.read_long()
+def from_store(long: pd.DataFrame | None = None) -> pd.DataFrame:
+    long = ps.read_long() if long is None else long
     # Rows with no intraday high are skipped: the CRSP-derived rows of 25 former
     # members imported from github:Johnbrick123/sp500-data carry closes only, and
     # a symbol with no high at all made idxmax raise, which stopped every nightly
@@ -54,13 +54,32 @@ def combine(a: pd.DataFrame, b: pd.DataFrame) -> pd.DataFrame:
     return both.reset_index(drop=True)
 
 
+def carried(base: pd.DataFrame, first: pd.Series, actions: pd.DataFrame) -> pd.DataFrame:
+    """The part of the committed file the store cannot answer: highs set before
+    the symbol's first stored session, restated for splits since the file was
+    written. A high inside the store comes from the store, which Yahoo restates
+    on a split; carrying the old number kept SNDK at 2354.39 after its 8-for-1
+    split of 20 Nov 2026, eight times its high."""
+    b = base.copy()
+    start = b["Symbol"].map(first)
+    b = b[start.isna() | (pd.to_datetime(b["ATHDate"]) < start)]
+    written = b.set_index("Symbol")["AsOf"].map(pd.Timestamp) if "AsOf" in b else pd.Series(dtype="datetime64[ns]")
+    for sym, day, ratio in actions.loc[actions["Split"] > 0, ["Symbol", "Date", "Split"]].itertuples(index=False):
+        if sym in written.index and day > written[sym]:
+            b.loc[b["Symbol"] == sym, "ATH"] /= ratio
+    return b
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--full", action="store_true")
     args = ap.parse_args(argv)
-    store = from_store()
+    long = ps.read_long()
+    store = from_store(long)
     syms = sorted(pd.read_csv(os.path.join(ROOT, "data", "universe.csv"))["Yahoo"])
     base = from_yahoo_full(syms) if args.full else ath_loader.load_ath_snapshot()
+    if not args.full and len(base):
+        base = carried(base, long.groupby("Symbol", observed=True)["Date"].min(), ps.read_actions())
     out = combine(base, store) if len(base) else store
     out = out[out["Symbol"].isin(syms)].sort_values("Symbol")
     out["AsOf"] = pd.Timestamp(store["AsOf"].max()).date().isoformat()

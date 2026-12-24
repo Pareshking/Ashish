@@ -11,7 +11,6 @@ the S&P 500 with dividends (SPY's adjusted close).
 from __future__ import annotations
 
 import pandas as pd
-import streamlit as st
 
 from src.core.logger import logger
 from src.loaders import benchmark_store
@@ -21,8 +20,10 @@ COLUMNS = {"^GSPC": "sp500", "^SP400": "sp400", "^SP600": "sp600", "SPTM": "sp15
 SIZE_KEYS = ("sp500", "sp400", "sp600")
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
 def benchmarks() -> pd.DataFrame | None:
+    # No st.cache_data: benchmark_store.read() already keeps the parsed file
+    # until the file changes. An hour's cache here showed yesterday's index
+    # closes beside today's prices.
     try:
         df = benchmark_store.read()
     except Exception as exc:  # noqa: BLE001
@@ -33,7 +34,6 @@ def benchmarks() -> pd.DataFrame | None:
     return df.rename(columns=COLUMNS)[[c for c in COLUMNS.values() if c in df.rename(columns=COLUMNS)]]
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
 def fetch_index_levels() -> pd.DataFrame | None:
     b = benchmarks()
     if b is None:

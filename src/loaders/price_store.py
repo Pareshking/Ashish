@@ -14,6 +14,11 @@ dividend-adjusted close restates every earlier row on every ex-date: storing it
 would rewrite every year's file several times a week. A split also restates the
 history; the sync handles that by rewriting the symbol everywhere it appears.
 
+``data/price_corrections.csv`` (evidence with each row) mends events Yahoo left
+out. The stored files stay as Yahoo gave them; ``read_long`` and ``read_wide``
+apply the corrections on the way out. Dividends before a corrected event are not
+rescaled (CBSH: 0.03% of the price).
+
 Open is not stored: nothing in the strategy reads it (Paresh's sources were
 close-only, and the charts draw closes).
 """
@@ -31,6 +36,8 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 PRICES_DIR = os.path.join(ROOT, "data", "prices")
 DAILY_DIR = os.path.join(PRICES_DIR, "daily")
 ACTIONS_FILE = os.path.join(PRICES_DIR, "actions.csv")
+CORRECTIONS_FILE = os.path.join(ROOT, "data", "price_corrections.csv")
+CORRECTION_TOLERANCE = 0.005
 
 PRICE_COLS = ["High", "Low", "Close"]
 COLUMNS = ["Date", "Symbol", *PRICE_COLS, "Volume"]
@@ -100,7 +107,49 @@ def file_for(day: pd.Timestamp, today: pd.Timestamp, prices_dir: str = PRICES_DI
     return os.path.join(prices_dir, "daily", f"{day:%Y-%m-%d}.parquet")
 
 
-def read_long(prices_dir: str = PRICES_DIR, start: str | None = None) -> pd.DataFrame:
+def read_corrections(path: str = CORRECTIONS_FILE) -> pd.DataFrame:
+    """Events Yahoo left out of its price history, each with its evidence.
+    Columns: Symbol, ExDate, PrevDate, YahooMove (close on ExDate over close on
+    PrevDate, as Yahoo has it), Factor (for every price before ExDate), ..."""
+    if not os.path.exists(path):
+        return pd.DataFrame(columns=["Symbol", "ExDate", "PrevDate", "YahooMove", "Factor"])
+    return pd.read_csv(path, parse_dates=["ExDate", "PrevDate"], dtype={"Symbol": str})
+
+
+def _path_holding(day: pd.Timestamp, prices_dir: str) -> str | None:
+    for p in (os.path.join(prices_dir, "daily", f"{day:%Y-%m-%d}.parquet"),
+              os.path.join(prices_dir, f"{day:%Y-%m}.parquet"), os.path.join(prices_dir, f"{day:%Y}.parquet")):
+        if os.path.exists(p):
+            return p
+    return None
+
+
+def active_corrections(prices_dir: str = PRICES_DIR, corrections: pd.DataFrame | None = None) -> pd.DataFrame:
+    """The corrections the stored history still needs. One is applied only while
+    the stored move over its two sessions is the uncorrected one it was written
+    for: once Yahoo repairs its history the correction drops out by itself
+    instead of being applied on top. (The move, not the price: a later split
+    rescales both sessions alike.)"""
+    c = read_corrections() if corrections is None else corrections
+    keep = []
+    for r in c.itertuples():
+        got = []
+        for day in (r.PrevDate, r.ExDate):
+            p = _path_holding(day, prices_dir)
+            if p is None:
+                break
+            df = pd.read_parquet(p, columns=["Date", "Symbol", "Close"],
+                                 filters=[("Symbol", "==", r.Symbol), ("Date", "==", day)])
+            if df.empty:
+                break
+            got.append(float(df["Close"].iloc[0]))
+        keep.append(len(got) == 2 and abs(got[1] / got[0] / r.YahooMove - 1) < CORRECTION_TOLERANCE)
+    return c[pd.Series(keep, index=c.index, dtype=bool)]
+
+
+def read_long(prices_dir: str = PRICES_DIR, start: str | None = None, corrected: bool = True) -> pd.DataFrame:
+    """Every stored row from ``start``'s year. ``corrected=False`` is Yahoo's
+    history as stored: what the sync compares a fresh download with."""
     f = files(prices_dir)
     paths = f["years"] + f["months"] + f["days"]
     if start:
@@ -108,7 +157,13 @@ def read_long(prices_dir: str = PRICES_DIR, start: str | None = None) -> pd.Data
         paths = [p for p in paths if int(os.path.basename(p)[:4]) >= y0]
     if not paths:
         return normalise(None)
-    return normalise(pd.concat([pd.read_parquet(p) for p in paths], ignore_index=True))
+    out = normalise(pd.concat([pd.read_parquet(p) for p in paths], ignore_index=True))
+    for r in active_corrections(prices_dir).itertuples() if corrected else ():
+        m = (out["Symbol"] == r.Symbol) & (out["Date"] < r.ExDate)
+        out.loc[m, PRICE_COLS] = (out.loc[m, PRICE_COLS].astype("float64") * r.Factor).astype("float32")
+        # Price times volume stays the value that traded.
+        out.loc[m, "Volume"] = (out.loc[m, "Volume"] / r.Factor).round().astype("int64")
+    return out
 
 
 def read_columns(columns: list[str], prices_dir: str = PRICES_DIR, start: str | None = None,
@@ -164,6 +219,7 @@ def read_wide(columns: list[str], prices_dir: str = PRICES_DIR, start: str | Non
             pieces[c].append(df.pivot(index="Date", columns="Symbol", values=c))
         del df
     out = {}
+    fixes = [r for r in active_corrections(prices_dir).itertuples() if keep is None or r.Symbol in set(keep)]
     for c in columns:
         if not pieces[c]:
             out[c] = pd.DataFrame()
@@ -175,6 +231,10 @@ def read_wide(columns: list[str], prices_dir: str = PRICES_DIR, start: str | Non
         w = w[~w.index.duplicated(keep="last")].sort_index().astype(dtype)
         w.index.name = "Date"
         w.columns.name = None
+        for r in fixes:
+            if r.Symbol in w.columns:
+                before = w.index < r.ExDate
+                w.loc[before, r.Symbol] = w.loc[before, r.Symbol] * (r.Factor if c in PRICE_COLS else 1 / r.Factor)
         out[c] = w
     return out
 

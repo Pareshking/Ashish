@@ -2,7 +2,6 @@
 
 import pandas as pd
 import pytest
-import requests
 
 from scripts import sync_market_caps as mc
 
@@ -31,8 +30,8 @@ def world(tmp_path, monkeypatch):
     prices("2026-12-23")
 
     def down(*a, **k):
-        raise requests.ReadTimeout("timed out")
-    monkeypatch.setattr(mc.requests, "get", down)
+        raise mc.nasdaq.NasdaqUnavailable("timed out")
+    monkeypatch.setattr(mc.nasdaq, "get_json", down)
     return out, prices
 
 

@@ -22,37 +22,24 @@ import sys
 import time
 
 import pandas as pd
-import requests
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, ROOT)
 
 from src.core import market_time as mt  # noqa: E402
+from src.loaders import nasdaq  # noqa: E402
 from src.loaders import price_store as ps  # noqa: E402
 
-URL = "https://api.nasdaq.com/api/quote/{sym}/historical"
-HEADERS = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36",
-           "Accept": "application/json"}
 TOLERANCE = 0.005        # 0.5% of the close
 PASS_SHARE = 0.995       # of all compared (symbol, date) pairs
-DELAY_S = 1.0
+DELAY_S = 0.5
 
 
-def nasdaq_history(sym: str, start: str, end: str, session=None) -> pd.Series:
+def nasdaq_history(sym: str, start: str, end: str) -> pd.Series:
     """Official closes from ``start``. The API returns no rows at all when
     ``end`` is in the past (probed 10 Nov 2026), so ``end`` should be today."""
-    s = session or requests.Session()
-    r = s.get(URL.format(sym=sym.replace("-", ".")), headers=HEADERS, timeout=30,
-              params={"assetclass": "stocks", "fromdate": start, "todate": end, "limit": 9999})
-    r.raise_for_status()
-    data = (r.json() or {}).get("data") or {}
-    rows = ((data.get("tradesTable") or {}).get("rows")) or []
-    if not rows:
-        return pd.Series(dtype=float)
-    df = pd.DataFrame(rows)
-    out = pd.Series(df["close"].str.replace(r"[$,]", "", regex=True).astype(float).values,
-                    index=pd.to_datetime(df["date"], format="%m/%d/%Y"), name=sym)
-    return out.sort_index()
+    rows = nasdaq.history(sym, start, end)
+    return rows.set_index("Date")["Close"].rename(sym) if len(rows) else pd.Series(dtype=float)
 
 
 EXCEPTIONS = os.path.join(ROOT, "data", "nasdaq_exceptions.csv")
@@ -68,7 +55,10 @@ def exceptions() -> dict[str, pd.Timestamp]:
     return {s: pd.Timestamp(b) for s, b in zip(e["Symbol"], e["Before"])}
 
 
-def compare(stored: pd.Series, official: pd.Series, before: pd.Timestamp | None = None) -> dict:
+def compare(stored: pd.Series, official: pd.Series, before: pd.Timestamp | None = None,
+            recent_from: pd.Timestamp | None = None) -> dict:
+    """``recent_from``: the first session of the window the site reads. A former
+    member's own last 400 rows are not that window."""
     excluded = 0
     if before is not None:
         excluded = int((stored.index < before).sum())
@@ -78,12 +68,12 @@ def compare(stored: pd.Series, official: pd.Series, before: pd.Timestamp | None 
         return {"compared": 0, "within": 0, "worst_date": "", "worst_pct": float("nan"), "ours_only": len(stored), "nasdaq_only": len(official)}
     d = (j["ours"] / j["nasdaq"] - 1).abs()
     w = d.idxmax()
-    rec = d.iloc[-RECENT:]
+    rec = d.iloc[-RECENT:] if recent_from is None else d[d.index >= recent_from]
     return {
         "excluded": excluded,
         "recent_compared": int(len(rec)),
         "recent_within": int((rec <= TOLERANCE).sum()),
-        "recent_worst_pct": round(float(rec.max()) * 100, 3),
+        "recent_worst_pct": round(float(rec.max()) * 100, 3) if len(rec) else 0.0,
         "compared": int(len(j)),
         "within": int((d <= TOLERANCE).sum()),
         "worst_date": str(w.date()),
@@ -105,13 +95,18 @@ def main(argv=None) -> int:
     today = mt.ny_today()
     start = args.since or str(today.replace(year=today.year - 10))
     long = ps.read_long(start=start)
+    # A former member is compared only while anything reads its rows: later ones
+    # are often another company under a reused ticker (WOLF, PARA, SPWR: Nov 2026).
+    from scripts.audit_prices import within_membership
+
+    long = within_membership(long)
     close = ps.wide(long, "Close")
+    recent_from = close.index[-RECENT] if len(close) > RECENT else close.index.min()
     syms = args.symbols or sorted(close.columns)
     if not args.symbols and not args.all:
         random.Random(args.seed if args.seed is not None else int(today.strftime("%Y%m%d"))).shuffle(syms)
         syms = syms[: args.sample]
 
-    s = requests.Session()
     ex = exceptions()
     rows = []
     # A checkpoint, so a long --all run that is stopped resumes where it was.
@@ -124,8 +119,8 @@ def main(argv=None) -> int:
         print(f"  resuming: {len(rows)} done, {len(syms)} to go", flush=True)
     for i, sym in enumerate(syms):
         try:
-            off = nasdaq_history(sym, start, str(today), s)
-            res = compare(close[sym].dropna() if sym in close else pd.Series(dtype=float), off, ex.get(sym))
+            off = nasdaq_history(sym, start, str(today))
+            res = compare(close[sym].dropna() if sym in close else pd.Series(dtype=float), off, ex.get(sym), recent_from)
             res["error"] = "" if len(off) else "no rows"
         except Exception as exc:  # noqa: BLE001
             res = {"compared": 0, "within": 0, "error": f"{type(exc).__name__}"}
