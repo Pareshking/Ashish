@@ -227,21 +227,53 @@ It may be blocked again; market caps then carry the last share counts.
 
 **Result.** The last 400 sessions of 1,489 of 1,502 members, 592,133 closes: 99.43%
 within 0.5%, and all the rest in 12 symbols, each off by one constant ratio
-before one event. (13 not served: 6 acquired, and BF-B, CFR, IBOC, IRDM, MKTX,
-MOG-A, TXCP: not checked.) After the corrections and the reviewed exceptions: none.
+before one event. (13 not served: 6 acquired, and seven checked below.) After the corrections and the reviewed exceptions: none.
 
 - **Yahoo had no event (corrected):** APTV 1 Apr 2026, CBSH 1 Dec 2026, SKYD
   14 Oct 2026. `data/price_corrections.csv` holds the factor and evidence; the
   stored files stay as Yahoo gave them, and a correction stops applying once
-  Yahoo's own move over the event changes. SKYD's factor is Nasdaq.com's, not
-  independently computed: the warrant's first close was not found.
-- **Both adjust, by different factors (left as Yahoo has them,
-  `data/nasdaq_exceptions.csv`):** for a spin-off the holder's day is (close +
-  spun-off close x ratio) / previous close. CTVA: +4.1%, Yahoo +7.9%, Nasdaq.com
-  -13.0%. FDX: +0.4%, +2.0%, +4.1%. BDX: +4.1%, +5.3%, +3.4%. So Nasdaq.com is
-  not right by default. DD, IP, MIDD, MSGK, REZI, SPGI: 1.3-3.6% apart, not settled.
-- **The published record was not re-struck.** Whether a corrected name was ever
-  held in it is not checked.
+  Yahoo's own move over the event changes. SKYD's is 0.7627, from the
+  warrant's 2.20 close on 13 Oct against 9.27: the ex-date close was 7.06. Nasdaq.com's
+  0.8199, used here for a few hours, left a false 7% fall.
+- **Both adjust, by different factors: Yahoo is right** (`data/nasdaq_exceptions.csv`).
+  Exchanges mark a stock down on its ex-date by what the distributed share was
+  worth the evening before, when-issued. The value of one spun-off share implied
+  by Yahoo's factor, against Nasdaq.com's close for that share the session before:
+
+  | Parent, ex-date | Implied by Yahoo | Close before |
+  |---|---|---|
+  | BDX 10 Feb 2026 (WAT, already listed) | 327.19-328.14 | 328.14 |
+  | FNF 17 Dec 2025 (FG, already listed) | 33.72-34.61 | 34.48 |
+  | CMCSA 5 Jan 2026 (VSNT) | 46.05-46.70 | 46.65 |
+  | DD 3 Nov 2025 (Q) | 94.97 | 95.00 |
+  | FDX 1 Jun 2026 (FDXF) | 159.65-160.19 | 160.37 |
+  | FTV 30 Jun 2025 (RAL) | 52.87-52.99 | 52.98 |
+  | HON 30 Oct 2025 (SOLS) | 48.58-49.34 | 49.25 |
+  | HON 29 Jun 2026 (HONA) | 220.82-220.95 | 221.01 |
+  | MIDD 7 Jul 2026 (MFP) | 34.97-35.09 | 35.05 |
+  | MSGK 27 Oct 2026 (MSGR) | 189.66-190.10 | 190.00 |
+  | REZI 4 Aug 2026 (ADIG) | 22.02-22.05 | 22.06 |
+  | SPGI 1 Jul 2026 (MBGL) | 21.78-22.14 | 22.05 |
+  | CTVA 1 Oct 2026 (VYLR) | 66.00 | none; first open 66.00 |
+  | IP 7 Dec 2026 (SMDS) | 10.71-10.79 | none; first open 9.62 |
+
+  IP's reference price is not identified (London closed at 10.58 an ADS that day).
+  The range is the rounding of Yahoo's three-decimal ratio. An earlier note here
+  called Yahoo 1.2-3.8 points off: it set the parent's own day beside the day of a
+  holder of both shares, which also carries the spun-off share's first session.
+  Both are true; the store follows the first throughout, and APTV's correction now
+  does too (0.8471, from VGNT's 31.85 on 31 Mar; it was 0.8699). Terms were read as
+  search summaries of the filings named in the file, not in full.
+- **Other odd ratios in the 400 sessions:** UNIT 0.602 is the Windstream merger's
+  0.6029 (company filing, 1 Aug 2025), 0.15% off; TR 1.03 is a 3% stock dividend,
+  ex 5 Mar 2026 (Options Clearing Corporation notice 58413).
+- **The seven members Nasdaq.com did not serve.** BF-B is served under another
+  spelling and agrees on every session compared. CFR, IBOC, IRDM, MKTX, MOG-A and
+  TXCP were compared with stockanalysis.com: 252 of 252 sessions each within
+  0.02%. That site offers one year, and does not name its price source, so this
+  is weaker evidence than Nasdaq.com's.
+- **The published record is unaffected.** Replayed with and without the
+  corrections, Jan-Nov 2026 is identical to six decimals and equal to the ledger.
 
 **All-time highs.** The nightly file kept the larger of itself and the store, so a
 high from before a split never came down (SNDK x8, SITM x3). The store now
