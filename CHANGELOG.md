@@ -3,7 +3,7 @@
 ## Unreleased: every member checked against Nasdaq, four data faults mended
 
 - Wrong all-time highs after a split: SanDisk (SNDK) showed 2,354 against a true 294, SiTime (SITM) 902 against 301. A split now restates the high.
-- Three events Yahoo left out of its history made false one-day falls: Aptiv's Versigent spin-off (-10.6% shown, +2.8% for a holder), Commerce Bancshares' 5% stock dividend and Skydance's warrant distribution. They are corrected, with evidence, in data/price_corrections.csv; momentum ranks of the three change.
+- Three events Yahoo left out of its history made false one-day falls: Aptiv's Versigent spin-off (-10.6% shown; Aptiv without Versigent rose 5.6%), Commerce Bancshares' 5% stock dividend and Skydance's warrant distribution. They are corrected, with evidence, in data/price_corrections.csv; momentum ranks of the three change.
 - When Yahoo publishes a session late, the closes come from Nasdaq.com instead of the site waiting a day.
 - Sessions missing inside a stock's history (OLN nine, RIG four in November) are asked for again until they arrive.
 - Market caps, the price audit and the weekly cross-check reach Nasdaq.com again.

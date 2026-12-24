@@ -56,9 +56,14 @@ def history(symbol: str, start: str, end: str) -> pd.DataFrame:
     """Date, Symbol, High, Low, Close, Volume from ``start``, oldest first;
     empty when Nasdaq does not serve the symbol. ``end`` should be today: a
     window that ends in the past returns nothing."""
-    data = get_json(f"quote/{symbol.replace('-', '.')}/historical",
-                    {"assetclass": "stocks", "fromdate": start, "todate": end, "limit": 9999}).get("data") or {}
-    rows = (data.get("tradesTable") or {}).get("rows") or []
+    rows = []
+    # A share class is usually BRK.B; Brown-Forman's answers only as BF%sl%B.
+    for name in dict.fromkeys([symbol.replace("-", "."), symbol.replace("-", "%25sl%25")]):
+        data = get_json(f"quote/{name}/historical",
+                        {"assetclass": "stocks", "fromdate": start, "todate": end, "limit": 9999}).get("data") or {}
+        rows = (data.get("tradesTable") or {}).get("rows") or []
+        if rows:
+            break
     cols = ["Date", "Symbol", "High", "Low", "Close", "Volume"]
     if not rows:
         return pd.DataFrame(columns=cols)
