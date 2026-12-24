@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased: every member checked against Nasdaq, four data faults mended
+
+- Wrong all-time highs after a split: SanDisk (SNDK) showed 2,354 against a true 294, SiTime (SITM) 902 against 301. A split now restates the high.
+- Three events Yahoo left out of its history made false one-day falls: Aptiv's Versigent spin-off (-10.6% shown, +2.8% for a holder), Commerce Bancshares' 5% stock dividend and Skydance's warrant distribution. They are corrected, with evidence, in data/price_corrections.csv; momentum ranks of the three change.
+- When Yahoo publishes a session late, the closes come from Nasdaq.com instead of the site waiting a day.
+- Sessions missing inside a stock's history (OLN nine, RIG four in November) are asked for again until they arrive.
+- Market caps, the price audit and the weekly cross-check reach Nasdaq.com again.
+- The index lines and market caps refresh with the data, not up to an hour later.
+
 ## Unreleased: market caps move again
 
 - The site showed "Market caps · 16 Dec" while its prices were current to 23 Dec: Nasdaq's screener had stopped answering the nightly job. Market caps now carry the last share counts forward (restated for splits) at the latest close when Nasdaq does not answer, and the run fails if that lasts more than 30 days.

@@ -6,8 +6,8 @@ same Nasdaq row) and valued at OUR latest stored close, so the cap is dated to
 the same session as the ranking. A member Nasdaq leaves blank (Brown-Forman B,
 10 Nov 2026) is asked of Yahoo (``fast_info``: shares outstanding).
 
-When Nasdaq does not answer (it timed out on every nightly run from 17 Dec
-2026), the last share counts are carried forward, multiplied by any split since,
+When Nasdaq does not answer (it timed out on every nightly run from 17 to
+24 Dec 2026; see src/loaders/nasdaq.py), the last share counts are carried forward, multiplied by any split since,
 and valued at the latest close; only members with no earlier count are asked of
 Yahoo. Yahoo does not stand in for the whole list: on 24 Dec 2026 it was more
 than 10% away from Nasdaq on 27 of 1,402 members, mostly dual-class companies
@@ -24,32 +24,25 @@ import os
 import sys
 
 import pandas as pd
-import requests
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, ROOT)
 
+from src.loaders import nasdaq  # noqa: E402
 from src.loaders import price_store as ps  # noqa: E402
 
-URL = "https://api.nasdaq.com/api/screener/stocks"
-HEADERS = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) Chrome/124 Safari/537.36", "Accept": "application/json"}
 OUT = os.path.join(ROOT, "data", "market_caps.csv")
 UNIVERSE = os.path.join(ROOT, "data", "universe.csv")
-TIMEOUT = 30                   # it answers in seconds or not at all
-ATTEMPTS = 2
 MAX_CARRY_DAYS = 30            # buybacks and issues move a count slowly; a month is enough
 
 
 def nasdaq_shares() -> pd.Series:
-    for attempt in range(ATTEMPTS):
-        try:
-            r = requests.get(URL, params={"tableonly": "true", "download": "true"}, headers=HEADERS, timeout=TIMEOUT)
-            r.raise_for_status()
-            rows = r.json()["data"]["rows"]
-            break
-        except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
-            print(f"Nasdaq screener attempt {attempt + 1} failed: {type(exc).__name__}", flush=True)
-    else:
+    try:
+        rows = nasdaq.get_json("screener/stocks", {"tableonly": "true", "download": "true"})["data"]["rows"]
+    except (nasdaq.NasdaqUnavailable, KeyError, TypeError) as exc:
+        print(f"Nasdaq screener: no answer ({exc})", flush=True)
+        return pd.Series(dtype=float)
+    if not rows:
         return pd.Series(dtype=float)
     df = pd.DataFrame(rows)
     df["Yahoo"] = df["symbol"].str.strip().str.upper().str.replace("/", "-", regex=False)

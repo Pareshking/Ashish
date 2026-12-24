@@ -218,6 +218,49 @@ filtering, not confirmed for GitHub's runners.
 - Limit: buybacks and issues since `SharesAsOf` are missing. After 30 days the
   run fails.
 
+## Every current member against Nasdaq.com (24 Dec 2026, TODO B48-B52)
+
+**Access.** Nasdaq.com leaves Python's `requests` hanging and answers a browser's
+TLS handshake (6 of 6 against a timeout in the same minute). The owner decided
+to use it (24 Dec 2026): `src/loaders/nasdaq.py`, one client for all scripts.
+It may be blocked again; market caps then carry the last share counts.
+
+**Result.** The last 400 sessions of 1,489 of 1,502 members, 592,133 closes: 99.43%
+within 0.5%, and all the rest in 12 symbols, each off by one constant ratio
+before one event. (13 not served: 6 acquired, and BF-B, CFR, IBOC, IRDM, MKTX,
+MOG-A, TXCP: not checked.) After the corrections and the reviewed exceptions: none.
+
+- **Yahoo had no event (corrected):** APTV 1 Apr 2026, CBSH 1 Dec 2026, SKYD
+  14 Oct 2026. `data/price_corrections.csv` holds the factor and evidence; the
+  stored files stay as Yahoo gave them, and a correction stops applying once
+  Yahoo's own move over the event changes. SKYD's factor is Nasdaq.com's, not
+  independently computed: the warrant's first close was not found.
+- **Both adjust, by different factors (left as Yahoo has them,
+  `data/nasdaq_exceptions.csv`):** for a spin-off the holder's day is (close +
+  spun-off close x ratio) / previous close. CTVA: +4.1%, Yahoo +7.9%, Nasdaq.com
+  -13.0%. FDX: +0.4%, +2.0%, +4.1%. BDX: +4.1%, +5.3%, +3.4%. So Nasdaq.com is
+  not right by default. DD, IP, MIDD, MSGK, REZI, SPGI: 1.3-3.6% apart, not settled.
+- **The published record was not re-struck.** Whether a corrected name was ever
+  held in it is not checked.
+
+**All-time highs.** The nightly file kept the larger of itself and the store, so a
+high from before a split never came down (SNDK x8, SITM x3). The store now
+decides every high it covers.
+
+**Late sessions.** Yahoo's closes for 15, 17, 18 and 22 Dec were missing for nearly
+every member hours after the close; why is not known. Nasdaq.com's settled rows
+equal Yahoo's (31 members, 21-23 Dec: closes identical, highs and lows within
+0.03%, volumes within 2.1%), so they fill a session Yahoo is short of, except where
+Nasdaq.com's previous close is not ours (a split that day). Rehearsed on a copy
+of the store with Yahoo cut to 8 of 1,502 for 23 Dec: 1,482 of 1,489 filled in
+under 3 minutes, one close (JBLU, a cent) different from Yahoo's.
+
+**The weekly cross-check** failed in November on former members compared after they
+left the index, some under a reused ticker (WOLF, PARA, SPWR). It now stops
+where the price audit does, and compares a former member on one share basis (RC,
+exactly 10 times apart after a later split). Run from GitHub on 24 Dec it passed:
+Nasdaq.com answers its runners too.
+
 ## Decisions
 
 - **Universe: S&P 1500, one system** (owner, 10 Nov 2026).

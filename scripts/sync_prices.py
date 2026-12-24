@@ -12,7 +12,8 @@ there is nothing new.
 What it refuses to write:
   * a session that is not an NYSE session, or has not settled yet;
   * a new session that fewer than MIN_COVERAGE of the universe have reached
-    (Yahoo publishing late, or blocking us) -- the next run tries again;
+    (Yahoo publishing late, or blocking us), after Nasdaq.com has been asked
+    for the missing closes -- the next run tries again;
   * a symbol whose recent history disagrees with what is stored, unless the
     disagreement is explained by a split: then its whole history is fetched
     again and replaced everywhere (Yahoo restates split-adjusted prices).
@@ -32,6 +33,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, ROOT)
 
 from src.core import market_time as mt  # noqa: E402
+from src.loaders import nasdaq  # noqa: E402
 from src.loaders import price_store as ps  # noqa: E402
 
 START = "2008-01-01"
@@ -39,6 +41,9 @@ CHUNK = 150
 RETRIES = 4
 MIN_COVERAGE = 0.97
 OVERLAP_SESSIONS = 10
+GAP_DAYS = 120
+NASDAQ_PROBE = 10
+NASDAQ_THREADS = 4
 RESTATE_TOLERANCE = 0.002      # 0.2% median disagreement on the overlap
 UNIVERSE_FILE = os.path.join(ROOT, "data", "universe.csv")
 BENCHMARK_FILE = os.path.join(ROOT, "data", "benchmarks.csv")
@@ -164,6 +169,63 @@ def coverage_ok(new_rows: pd.DataFrame, n_universe: int) -> tuple[pd.DataFrame, 
     return new_rows[new_rows["Date"].isin(good)], notes
 
 
+def fill_from_nasdaq(new_rows: pd.DataFrame, stored: pd.DataFrame, syms: list[str], target, today) -> pd.DataFrame:
+    """``target``'s rows Yahoo has not published yet, from Nasdaq.com.
+
+    Yahoo had 4 of 1,502 closes for 22 Dec 2026 ten hours after the close, and
+    the session was held back for a day. Nasdaq.com's settled closes equal
+    Yahoo's (31 members, 21-23 Dec 2026: no difference; highs and lows within
+    0.03%, volumes within 2.1%). The next night's overlap replaces these rows
+    with Yahoo's.
+
+    A symbol is filled only if Nasdaq.com's close for the session before equals
+    the stored one: a split or spin-off on ``target`` would rebase its earlier
+    closes, and only Yahoo's full history can restate ours."""
+    have = set(new_rows.loc[new_rows["Date"] == pd.Timestamp(target), "Symbol"])
+    want = [s for s in syms if s not in have and not _stale(stored, s, target)]
+    last = stored[stored["Date"] < pd.Timestamp(target)].sort_values("Date").groupby("Symbol").tail(1).set_index("Symbol")
+    last = last[last.index.isin(want)]
+
+    def ask(sym: str):
+        try:
+            h = nasdaq.history(sym, str(pd.Timestamp(last.at[sym, "Date"]).date()), str(today))
+        except nasdaq.NasdaqUnavailable:
+            return None
+        h = h.set_index("Date")
+        prev, now = pd.Timestamp(last.at[sym, "Date"]), pd.Timestamp(target)
+        if prev not in h.index or now not in h.index:
+            return None
+        if abs(h.at[prev, "Close"] / float(last.at[sym, "Close"]) - 1) > RESTATE_TOLERANCE:
+            return None
+        return h.loc[[now]].reset_index()
+
+    # A few first: when Nasdaq.com is down or has not posted the session, do
+    # not ask it 1,500 times.
+    names = list(last.index)
+    probe = [ask(s) for s in names[:NASDAQ_PROBE]]
+    got = [r for r in probe if r is not None]
+    if got:
+        from concurrent.futures import ThreadPoolExecutor
+
+        with ThreadPoolExecutor(NASDAQ_THREADS) as pool:
+            got += [r for r in pool.map(ask, names[NASDAQ_PROBE:]) if r is not None]
+    log(f"{target}: Yahoo has {len(have)}/{len(syms)}; Nasdaq.com filled {len(got)} of {len(names)} missing")
+    return pd.concat([new_rows, ps.normalise(pd.concat(got, ignore_index=True))], ignore_index=True) if got else new_rows
+
+
+def gap_start(stored: pd.DataFrame, target) -> dict[str, pd.Timestamp]:
+    """Symbols with a session missing between their first and last stored rows
+    in the last GAP_DAYS, and the first such session. The nightly overlap is
+    shorter than some of Yahoo's outages (OLN, 9 sessions in Nov 2026), so
+    these are asked for again from the hole."""
+    recent = stored[stored["Date"] >= pd.Timestamp(target) - pd.Timedelta(days=GAP_DAYS)]
+    if recent.empty:
+        return {}
+    have = ps.wide(recent, "Close").notna()
+    inside = have.cummax() & have[::-1].cummax()[::-1] & ~have
+    return {s: inside.index[inside[s]][0] for s in inside.columns[inside.any()]}
+
+
 def sync_benchmarks(target) -> None:
     p, _ = fetch(BENCHMARKS, START)
     p = settled_only(p, target)
@@ -188,7 +250,7 @@ def run(backfill: bool = False, now=None) -> int:
         return 0
     syms = universe()
     today = mt.ny_today() if now is None else now.astimezone(mt.NY_TZ).date()
-    stored = ps.read_long(start=str(pd.Timestamp(target) - pd.Timedelta(days=40)))
+    stored = ps.read_long(start=str(pd.Timestamp(target) - pd.Timedelta(days=40)), corrected=False)
     have = set(stored["Symbol"]) if not backfill else set()
     latest = stored["Date"].max() if len(stored) else None
 
@@ -222,6 +284,13 @@ def run(backfill: bool = False, now=None) -> int:
         fresh, fresh_actions = fetch(old_syms, start) if old_syms else (ps.normalise(None), pd.DataFrame(columns=ps.ACTION_COLS))
         fresh = settled_only(fresh, target)
 
+        holes = {s: d for s, d in gap_start(stored, target).items() if s in set(old_syms)}
+        if holes:
+            log(f"asking again for missing sessions: {' '.join(sorted(holes))}")
+            h, _ = fetch(sorted(holes), str(min(holes.values()).date()))
+            h = settled_only(h, target)
+            fresh = ps.normalise(pd.concat([fresh, h], ignore_index=True))
+
         redo = restated(stored, fresh)
         if redo:
             log(f"restated by Yahoo (refetching whole history): {' '.join(redo)}")
@@ -232,7 +301,11 @@ def run(backfill: bool = False, now=None) -> int:
         fresh = fresh[~fresh["Symbol"].isin(redo)]
         newest_stored = pd.Timestamp(latest) if latest is not None else pd.Timestamp(START)
         old_part = fresh[fresh["Date"] <= newest_stored]
-        new_part, notes = coverage_ok(fresh[fresh["Date"] > newest_stored], len(syms))
+        new_rows = fresh[fresh["Date"] > newest_stored]
+        n_target = new_rows.loc[new_rows["Date"] == pd.Timestamp(target), "Symbol"].nunique()
+        if newest_stored < pd.Timestamp(target) and n_target < MIN_COVERAGE * len(syms):
+            new_rows = fill_from_nasdaq(new_rows, stored, sorted(set(old_syms) - set(redo)), target, today)
+        new_part, notes = coverage_ok(new_rows, len(syms))
         for n in notes:
             log(n)
         written = ps.store(pd.concat([old_part, new_part], ignore_index=True), today)

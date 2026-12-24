@@ -2,8 +2,8 @@
 
 The price store starts in 2008; a stock's all-time high can be older (banks in
 2007, technology in 2000). The file is built once from Yahoo's full history of
-split-adjusted daily highs and then carried forward nightly as the max of
-itself and the store, so it is a true all-time high for every member Yahoo has
+split-adjusted daily highs; nightly, the store's highs replace every one it
+covers and only those from before it are carried, restated for splits, so it is a true all-time high for every member Yahoo has
 full history for. Columns: Symbol, ATH, ATHDate, AsOf.
 """
 

@@ -158,13 +158,18 @@ def former_cutoffs() -> dict[str, pd.Timestamp]:
     return {s: d + AFTER_LEAVING for s, d in zip(f["Symbol"], f["LastMember"]) if pd.notna(d)}
 
 
-def main() -> int:
-    long = ps.read_long()
+def within_membership(long: pd.DataFrame) -> pd.DataFrame:
+    """The rows anything reads: a former member's only to its cutoff."""
     current = set(pd.read_csv(os.path.join(ROOT, "data", "universe.csv"))["Yahoo"])
     cut = {s: d for s, d in former_cutoffs().items() if s not in current}
-    if cut:
-        limit = long["Symbol"].map(cut)
-        long = long[limit.isna() | (long["Date"] <= limit)]
+    if not cut:
+        return long
+    limit = pd.to_datetime(long["Symbol"].astype(str).map(cut))
+    return long[limit.isna() | (long["Date"] <= limit)]
+
+
+def main() -> int:
+    long = within_membership(ps.read_long())
     rep = audit(long, ps.read_actions())
     if rep.empty:
         rep = pd.DataFrame(columns=["Symbol", "Date", "Check", "Detail"])
