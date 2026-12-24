@@ -3567,6 +3567,15 @@
         "ARE",
         "MOS"
       ]
+    },
+    {
+      "date": "2026-12-24",
+      "added": [
+        "INGM"
+      ],
+      "removed": [
+        "PCRX"
+      ]
     }
   ],
   "aliases": {
@@ -10200,6 +10209,15 @@
             "INDV",
             "LXP",
             "RAMP"
+          ]
+        },
+        {
+          "date": "2026-12-24",
+          "added": [
+            "INGM"
+          ],
+          "removed": [
+            "PCRX"
           ]
         }
       ]
