@@ -508,7 +508,7 @@ OSPN,2019-12-31,2023-11-30,OSPN,priced,,,already in the store,yahoo
 OSUR,2019-12-31,2024-06-28,OSUR,priced,,,already in the store,yahoo
 OXM,2019-12-31,2026-06-30,OXM,priced,,,already in the store,yahoo
 PACW,2019-12-31,2023-10-31,PACW,short,2000-06-05,2023-10-10,"covered to 2023-10-10, member to 2023-10-31","github:Stonks/tickers (Yahoo adjusted, snapshot 2023-10-10)"
-PARA,2022-02-28,2025-07-31,PARA,priced,,,already in the store,yahoo
+PARA,2022-02-28,2025-07-31,SKYD,renamed_member,,,in today's list,yahoo (today's ticker)
 PBCT,2009-12-31,2022-03-31,PBCT,priced,1990-03-26,2022-04-04,,"github:Stonks/tickers (Yahoo adjusted, snapshot 2023-10-10)"
 PBG,2009-12-31,2010-02-28,PBG,priced,2008-01-02,2010-02-26,dataset ticker PBG-201002,github:Johnbrick123/sp500-data (tiingo 99% crsp-patch 1%)
 PCH,2019-12-31,2026-01-30,PCH,short,1985-11-11,2023-10-10,"covered to 2023-10-10, member to 2026-01-30","github:Stonks/tickers (Yahoo adjusted, snapshot 2023-10-10)"

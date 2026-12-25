@@ -3830,6 +3830,10 @@
     "CBS": {
       "new_symbol": "VIAC",
       "matched_on": "Same SEC CIK 813828 (revision 609712965); CBS Corp renamed ViacomCBS (VIAC) in Dec 2019 (from memory); Yahoo VIAC history runs from 2008 through the CBS years, ends 2022-02 (renamed PARA)"
+    },
+    "PARA": {
+      "new_symbol": "SKYD",
+      "matched_on": "One legal company, CRSP permno 76226 (github:Johnbrick123/sp500-data series_splices.csv: 'Old Viacom -> CBS -> ViacomCBS -> Paramount -> Paramount Skydance is one legal company'); Yahoo's PARA history is another security (about 100,000 a share in 2022): daily-return correlation 0.04 over Feb 2022 - Jul 2025 with that dataset, SKYD's 1.000; checked 25 Dec 2026"
     }
   },
   "indices": {

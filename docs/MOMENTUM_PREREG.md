@@ -1646,3 +1646,9 @@ reproduce them exactly. Only the base book was rerun both ways (store alone, 10 
 | 15 | 12.81% | 12.81% | -32.8% |
 
 The candidates were not rerun: no verdict was re-tested on the new basis.
+
+Later the same day PARA (S&P 500, Feb 2022 - Jul 2025) was pointed at Paramount's
+own history; the store's PARA is another company. The base book, before and after
+that change: 13.46% to 13.47%, 13.27% to 13.23%, 12.01% to 12.11%, 12.78% to 12.79%
+a year at offsets 0, 5, 10, 15; drawdowns unchanged. (Years counted by calendar days,
+so the "before" differs by up to 0.03 from the table.)

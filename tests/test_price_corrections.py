@@ -114,3 +114,12 @@ def test_every_committed_correction_is_in_force():
         d, s = raw.loc[(r.Symbol, r.Date)] if (r.Symbol, r.Date) in raw.index else (0, 0)
         assert (d, s) == pytest.approx((r.YahooDividend, r.YahooSplit), abs=1e-4), r.Symbol
         assert len(r.Evidence) > 40
+
+
+def test_paramount_reads_its_own_prices():
+    """Yahoo's PARA is another company, about 100,000 a share in 2022."""
+    from src.engine import index_universe as iu
+    from src.engine import membership as mem
+
+    members = mem.members_on(iu.index_history("sp500"), pd.Timestamp("2023-06-30"), canonical=True)
+    assert "SKYD" in members and "PARA" not in members
