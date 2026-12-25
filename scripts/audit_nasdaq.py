@@ -10,8 +10,8 @@ CLOSE: it does not share Yahoo's pipeline.
 
 Writes ``reports/nasdaq_audit_<date>.csv`` (one row per symbol) and prints a
 summary. Exit 1 when the share of compared closes within TOLERANCE falls below
-PASS_SHARE, or when Nasdaq.com answered for fewer than MIN_SERVED of the symbols
-asked (silence is not agreement), so a scheduled run alerts.
+PASS_SHARE, or when Nasdaq.com answered for fewer than MIN_SERVED of the
+current members asked (silence is not agreement), so a scheduled run alerts.
 """
 
 from __future__ import annotations
@@ -174,9 +174,16 @@ def main(argv=None) -> int:
         print("symbols with closes outside tolerance (worst first):")
         print(bad.head(30).to_string())
     print(f"report: {out}")
-    served = int((rep["compared"] > 0).sum())
-    if served < MIN_SERVED * len(rep):
-        print(f"::error::Nasdaq.com answered for {served} of {len(rep)} symbols: too few to judge by")
+    # Counted on today's members: Nasdaq.com drops a bought-out company's history, so
+    # a sample that drew many of them failed though 105 of 106 members were served
+    # and every recent close agreed (25 Dec 2026).
+    asked = rep[rep.index.isin(current)] if rep.index.isin(current).any() else rep
+    served = int((asked["compared"] > 0).sum())
+    gone = int(((rep["compared"] == 0) & ~rep.index.isin(current)).sum())
+    if gone:
+        print(f"{gone} former member(s) no longer served by Nasdaq.com, not checked")
+    if served < MIN_SERVED * len(asked):
+        print(f"::error::Nasdaq.com answered for {served} of {len(asked)} symbols: too few to judge by")
         return 1
     # The pass mark applies to the window the site reads; the full ten years
     # are reported (spin-offs Yahoo never adjusted sit there).
