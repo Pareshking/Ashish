@@ -1697,3 +1697,22 @@ PTC: a $205 cash offer from Schneider Electric announced 5 Oct 2026, seen in sea
 results only. So every one of the 47 names was in a deal or left; the weakest evidence is
 PTC's. Limit: the rule needs about two months of pinned prices, so it acts late (AES would
 have been flagged from the end of June 2026; May read 5.09%).
+
+## Stage 8: a cut-off at the median rise (written 25 Dec 2026, before any run)
+
+Owner (25 Dec): "We can take median return of ROC for all positive rate of change stocks
+for cut off (just one idea to test, if it helps)".
+
+Rule. At each signal, over a window W, take the index members whose return (closes with
+dividends) is above zero. The cut-off is the median of those returns. A stock below it is
+not eligible: not bought, and sold if held. Scores do not change. The owner named no window,
+so three are run: R3, R6 and R12 (63, 126 and 252 sessions). A stock without a full window is
+not eligible.
+
+Test. Base = the prereg base with Rule P on (stage 7). Offsets 0/5/10/15, 10 and 20 bps,
+the primary sample, verdicts by section 3.3 (kind: selection, CAGR gap). Three variants are
+three chances to be lucky; a single pass among them is a candidate, not a finding.
+
+Second question, on identification: does the cut-off catch takeovers as well as Rule P does?
+Counted on the 141 pinned member-months of stage 7: how many fall below the cut-off, and how
+many ordinary qualified stocks it removes with them.
