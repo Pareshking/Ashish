@@ -16,7 +16,7 @@ from src.engine.pipeline import price_fingerprint
 from src.ui import lw_chart as lw
 from src.ui import page_kit as kit
 from src.ui.page_kit import _series_of
-from src.ui.components import gap_count, render_data_quality_footer
+from src.ui.components import page_footer
 from src.ui.theme import render_saas_table
 from src.engine import size_leadership as sl
 from src.loaders.index_levels import fetch_index_levels, nse_benchmarks
@@ -107,6 +107,7 @@ def render_breadth_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
 
     if not sel_mas:
         kit.empty("Pick at least one moving average", "under Chart settings.")
+        page_footer(rank_df)
         return
 
     # The ranked stocks only, as the evidence above counts them: the frame also
@@ -150,7 +151,7 @@ def render_breadth_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
                 if not _obs.any():
                     continue
                 pct = float((_last[_obs] > _ma[_obs]).sum() / _obs.sum() * 100)
-                rows.append((idx_name.title(), pct,
+                rows.append((idx_name, pct,
                              f"{pct:.0f}% · {int(_obs.sum())}", pct <= 40))
             with kit.card("Participation by index", "br_idx", f"above 50-day {ma_type}"):
                 if rows:
@@ -176,10 +177,6 @@ def render_breadth_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
                     disp = hl_events_df[hl_events_df["Event"].str.contains("high", case=False)]
                 elif ev_sel == "Lows":
                     disp = hl_events_df[hl_events_df["Event"].str.contains("low", case=False)]
-                render_saas_table(disp, max_height=420)
+                render_saas_table(disp.rename(columns={"Industry": "Sector"}), max_height=420)
 
-    render_data_quality_footer(
-        total_stocks=len(rank_df),
-        gap_count=gap_count(rank_df),
-        short_count=int((rank_df.get("Short History", pd.Series()) == "Yes").sum()),
-    )
+    page_footer(rank_df)

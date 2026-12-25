@@ -422,8 +422,6 @@ def inject_custom_css() -> None:
         .mkt-regime-item { padding-left: 12px; padding-right: 14px; }
         .mkt-index { gap: 8px; }
         .mkt-index strong { font-family: var(--font-ui); font-size: var(--fs-15); }
-        .mkt-distance { gap: 5px; }
-        .mkt-distance strong { font-size: var(--fs-12); }
         
         /* The menu button is the only navigation on every screen width
            (owner, 7 Nov); it sits at the right of the header. */
@@ -497,26 +495,6 @@ def inject_custom_css() -> None:
                 max-width: none;
             }
             .mkt-index strong {
-                font-size: var(--fs-12);
-                line-height: 1;
-                overflow: visible;
-                max-width: none;
-            }
-
-            .mkt-distance {
-                gap: 4px;
-                flex-direction: row;
-                align-items: center;
-                justify-content: center;
-            }
-            .mkt-distance .mkt-label {
-                display: inline;
-                font-size: var(--fs-12);
-                line-height: 1;
-                overflow: visible;
-                max-width: none;
-            }
-            .mkt-distance strong {
                 font-size: var(--fs-12);
                 line-height: 1;
                 overflow: visible;
@@ -637,8 +615,7 @@ def inject_custom_css() -> None:
         .t50-stock:hover { color:var(--c-ink) !important; text-decoration:underline !important; }
         .t50-cell { min-width:0; } .t50-change,.t50-rank,.t50-return { font-family:var(--font-mono); font-variant-numeric:tabular-nums; }
         .t50-delta { font-weight: 700; } .t50-delta.positive { color:var(--c-up); } .t50-delta.negative { color:var(--c-down); } .t50-delta.flat { color:var(--c-muted); }
-        .t50-return { font-weight:700; color:var(--c-up); } .t50-return.negative { color:var(--c-down); } .t50-return.flat { color:var(--c-muted); } .t50-trend { display:flex; align-items:center; height:36px; color:var(--c-up); }
-        .t50-trend svg { width:132px; height:34px; display:block; } .t50-no-trend { color:var(--c-faint); }
+        .t50-return { font-weight:700; color:var(--c-up); } .t50-return.negative { color:var(--c-down); } .t50-return.flat { color:var(--c-muted); }
         .t50-entered .t50-card-head { background:var(--c-up_tint_2); border-bottom-color:var(--c-up_line); } .t50-entered .t50-icon { background:var(--c-up); }
         .t50-left .t50-card-head { background:var(--c-down_tint_2); border-bottom-color:var(--c-down_line_2); } .t50-left .t50-icon { background:var(--c-down); }
         .t50-table:has(.t50-extra) .t50-row:last-child { border-bottom:1px solid var(--c-rule_soft); }
@@ -650,7 +627,6 @@ def inject_custom_css() -> None:
         .t50-toggle:checked ~ .t50-more .t50-when-closed { display:none; }
         .t50-toggle:checked ~ .t50-more .t50-when-open { display:inline; }
         .t50-toggle:focus-visible ~ .t50-more { outline:2px solid var(--c-ink); outline-offset:-2px; }
-        .t50-note { margin:6px 2px 0; color:var(--c-muted); font-size: var(--fs-12); line-height:1.4; }
         @media (max-width:640px) {
             .t50-grid { gap:10px; } .t50-card { border-radius:14px; } .t50-card-head { min-height:78px; padding:14px; gap:10px; }
             .t50-card-heading { gap:10px; } .t50-icon { flex-basis:44px; width:44px; height:44px; border-radius:9px; font-size:24px; }
@@ -691,7 +667,7 @@ def inject_custom_css() -> None:
             /* Page figures read as a 2-wide block, not a sideways scroll. */
             .mkt-strip.pg-strip { display: grid; grid-template-columns: 1fr 1fr; overflow: visible; }
             .mkt-strip.pg-strip .ms-tile { flex: none; min-width: 0; }
-            /* Filters & sort opens as a bottom sheet on a phone. The panel is
+            /* Filters & columns opens as a bottom sheet on a phone. The panel is
                portalled outside the page, so it is found by what it holds. */
             [data-testid="stPopoverBody"]:has(.st-key-scr_filters) {
                 position: fixed !important; left: 0 !important; right: 0 !important;
@@ -926,11 +902,6 @@ def inject_custom_css() -> None:
         }
         .bt-sum > b { font-size: var(--fs-13); font-weight: 600; color: var(--c-muted); }
         .bt-sum span b { color: var(--c-ink); font-weight: 600; }
-        .gc-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: var(--fs-13); color: var(--c-text_2); }
-        .gc-legend span { display: inline-flex; align-items: center; gap: 6px; }
-        .gc-legend i { width: 14px; height: 3px; border-radius: 2px; background: var(--c-faint); }
-        .gc-ls i { background: var(--c-ink) !important; }
-        .gc-legend b { font-family: var(--font-mono); font-weight: 600; color: var(--c-ink); }
         .mo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
         .mo { padding: 12px 14px; border-radius: 4px; display: flex; flex-direction: column; gap: 3px; background: var(--c-subtle); }
         .mo.up { background: var(--c-up_tint); } .mo.down { background: var(--c-down_tint); }
@@ -1071,25 +1042,6 @@ def inject_custom_css() -> None:
         .sp-sec { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 6px 2px 6px; }
         .sp-sec span { font-size: var(--fs-12); color: var(--c-muted); }
         .sp-ladder { margin: 14px 0; }
-        .sp-range { margin: 16px 0 6px; }
-        .sp-range .track { position: relative; height: 10px; border-radius: 5px; background: var(--c-rule_soft); }
-        .sp-range .fill { height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--c-rule_strong), var(--c-ink)); }
-        .sp-range .dot { position: absolute; top: -4px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: var(--c-ink); border: 3px solid var(--c-white); box-shadow: none; box-sizing: border-box; }
-        /* Marks ON the bar only. Unscoped, this also took the legend's two
-           swatches out of the legend: they floated above the section as a
-           stray "|" under the chart, and the legend lost its colours. */
-        .sp-range .track i.m-line, .sp-range .track i.m-ema { position: absolute; top: -5px; width: 3px; height: 20px; margin-left: -1.5px; border-radius: 1px; }
-        .sp-range i.m-line { background: var(--c-caution); }
-        .sp-range i.m-ema { background: var(--c-ink); }
-        .sp-range .ends { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: var(--fs-12); color: var(--c-muted); flex-wrap: wrap; }
-        .sp-range .key { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-        .sp-range .key i { display: inline-block; position: static; width: 3px; height: 12px; margin-left: 6px; border-radius: 1px; }
-        .sp-ladder .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-top: 14px; }
-        .sp-ladder .li { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-radius: 4px; background: var(--c-white); }
-        .sp-ladder .lk { font-size: var(--fs-12); font-weight: 600; color: var(--c-text_2); }
-        .sp-ladder .lv { font-family: var(--font-mono); font-size: var(--fs-17); font-weight: 600; color: var(--c-ink); }
-        .sp-ladder .lv.up { color: var(--c-up); } .sp-ladder .lv.down { color: var(--c-down); } .sp-ladder .lv.warn { color: var(--c-caution); }
-        .sp-ladder .ls { font-size: var(--fs-12); color: var(--c-muted); }
         .sp-gp { margin-bottom: 14px; }
         .gp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
         .gp-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: var(--fs-12); color: var(--c-muted); }
@@ -1126,20 +1078,6 @@ def inject_custom_css() -> None:
         .gp-top em { font-style: normal; font-size: var(--fs-12); font-weight: 700; padding: 3px 8px; border-radius: 4px; }
         .gp-top em.good { background: var(--c-up_tint); color: var(--c-up_dark); } .gp-top em.poor { background: var(--c-fill); color: var(--c-text_2); }
         .gp-foot { padding-top: 10px; font-size: var(--fs-12); color: var(--c-muted); line-height: 1.5; }
-        .sp-peers { padding: 0; overflow: hidden; margin-bottom: 14px; }
-        .sp-peers .ph { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 16px 20px; }
-        .sp-peers .ph span { font-size: var(--fs-13); color: var(--c-muted); }
-        .sp-peers .tw { overflow-x: auto; }
-        .sp-peers table { width: 100%; border-collapse: collapse; }
-        .sp-peers th { background: var(--c-subtle); font-size: var(--fs-12); font-weight: 600; color: var(--c-muted); text-align: right; padding: 10px 16px; border-top: 1px solid var(--c-rule); border-bottom: 1px solid var(--c-rule); white-space: nowrap; }
-        .sp-peers td { padding: 12px 16px; text-align: right; font-family: var(--font-mono); font-size: var(--fs-13); border-bottom: 1px solid var(--c-rule_soft); white-space: nowrap; }
-        .sp-peers .l { text-align: left; }
-        .sp-peers td.s { font-family: var(--font-ui); font-weight: 600; }
-        .sp-peers td.s a { color: var(--c-ink) !important; text-decoration: none !important; }
-        .sp-peers td.s a:hover { color: var(--c-ink) !important; }
-        .sp-peers td.s em { margin-left: 8px; font-style: normal; font-size: var(--fs-12); font-weight: 700; padding: 2px 7px; border-radius: 4px; background: var(--c-fill); color: var(--c-ink); }
-        .sp-peers tr.hl td { background: var(--c-subtle); }
-        .sp-peers .up { color: var(--c-up); } .sp-peers .down { color: var(--c-down); }
         .sp-checks { display: flex; flex-wrap: wrap; gap: 8px; }
         .sp-checks span { font-size: var(--fs-13); padding: 8px 12px; border-radius: 4px; background: var(--c-white); color: var(--c-text_2); }
         .sp-checks span.bad { background: var(--c-caution_tint); color: var(--c-caution_ink); font-weight: 600; }
@@ -1175,12 +1113,14 @@ def inject_custom_css() -> None:
             .gp-sh b { width: auto; font-size: var(--fs-13); }
             .gp-ret { grid-area: ret; margin: 0 78px 0 0; height: 26px; }
             .gp-ret .lbl { left: auto !important; right: -76px; width: 72px; text-align: right; font-size: var(--fs-13); }
+            /* The figures sit in the margin right of the bars, so the row must
+               not clip them as the desktop one does. */
+            .gp-ret, .gp-dd { overflow: visible; }
             .gp-ret .nb { top: 21px; }
             .gp-dd { grid-area: dd; margin: 0 78px 0 0; height: 14px; }
             .gp-dd .bar { left: 0; right: auto; top: 2px; height: 10px; border-radius: 0 5px 5px 0; }
             .gp-dd .lbl { right: -76px !important; width: 72px; text-align: right; top: -2px; font-size: var(--fs-12); }
-            .sp-ladder .list { grid-template-columns: 1fr 1fr; }
-        }
+            }
 
         /* ── Stock page in Ledger (audit F49) ─────────────────────────
            Cards open under an ink rule, the verdict a ruled band without a
@@ -1214,7 +1154,6 @@ def inject_custom_css() -> None:
         .sv-side em.bonus { color: var(--c-caution); }
         .sv-k { font-weight: 600; }
         .sp-notice { border-radius: 0; border-width: 0 0 0 2px; }
-        .sp-range .fill { background: var(--c-ink); }
         @media (max-width: 760px) {
             .sv-card + .sv-card { border-left: 0; padding-left: 0; border-top: 1px solid var(--c-rule); }
             .sp-hero { gap: 0; }
@@ -1546,9 +1485,9 @@ def inject_custom_css() -> None:
            Plex Sans with tabular digits. The Screener, the shared table, the
            leaderboard's numeric columns and the peers table keep Mono. */
         [data-testid="stMetricLabel"], [data-testid="stMetricValue"], [data-testid="stMetricDelta"],
-        .t50-num, .t50-change, .t50-rank, .t50-return, .pg-bar-v, .gc-legend b, .mo-v,
-        .ib-n, .ib-3m b, .sp-ladder .lv, .gp-dd .lbl, .gp-ret .lbl, .gp-sh b, .rq-i b,
-        .db-rule, .db-size td b, .db-size td, .db-sectors td {
+        .t50-num, .t50-change, .t50-rank, .t50-return, .pg-bar-v, .mo-v,
+        .ib-n, .ib-3m b, .gp-dd .lbl, .gp-ret .lbl, .gp-sh b, .rq-i b,
+        .db-rule, .db-size td b, .db-size td {
             font-family: var(--font-ui) !important; font-variant-numeric: tabular-nums;
         }
         [data-testid="stMetric"] [data-testid="stMetricLabel"],
@@ -1651,15 +1590,6 @@ def inject_custom_css() -> None:
         .pg-callout.down b { color: var(--c-down); }
         .pg-callout.warn { border-left-color: var(--c-caution); background: var(--c-caution_tint); }
         .pg-callout.warn b { color: var(--c-caution_ink); }
-
-        a.pg-link {
-            display: inline-flex; align-items: center; gap: 6px;
-            padding: 8px 14px; border: 1px solid var(--c-rule_strong);
-            border-radius: var(--r-sm); background: var(--c-white);
-            color: var(--c-ink) !important; font-size: var(--fs-13);
-            font-weight: 600; text-decoration: none;
-        }
-        a.pg-link:hover { border-color: var(--c-ink); background: var(--c-fill); }
 
         [data-testid="stDialog"] [role="dialog"] {
             border-radius: var(--r-sm) !important;
@@ -1958,9 +1888,11 @@ def inject_custom_css() -> None:
         .mq h2, .pg-card-h h2 { scroll-margin-top: 72px; }
         /* Phone tap targets (audit, 8 Nov 2026: section links were 22-23 px tall; 44 px is
            the usual minimum). Padding grows the target without moving the text. */
-        @media (max-width: 640px) {
+        @media (max-width: 640px), (pointer: coarse) {
             .qp-nav { gap: 0 14px; }
-            .qp-nav a, .gd nav a, .cfg-index a { display: inline-flex; align-items: center; min-height: 44px; }
+            .qp-nav a, .gd nav a, .cfg-index a, .sp-exit a { display: inline-flex; align-items: center; min-height: 44px; }
+        }
+        @media (max-width: 640px) {
             /* !important, because the base rule above is !important at 40px
                and silently won (measured 10 Nov 2026: computed min-height 40). */
             [class*="st-key-app_nav_menu_"] button {
@@ -2010,20 +1942,12 @@ def inject_custom_css() -> None:
         .db-kv { display: grid; grid-template-columns: minmax(92px, max-content) 1fr; gap: 0 16px; margin: 4px 0 0 !important; padding: 0 !important; font-size: var(--fs-13); line-height: 1.45; border-top: 1px solid var(--c-rule_strong); }
         .db-kv dt { color: var(--c-text_2); font-weight: 400; margin: 0 !important; padding: 7px 0 !important; border-bottom: 1px solid var(--c-rule); }
         .db-kv dd { margin: 0 !important; padding: 7px 0 !important; color: var(--c-ink); border-bottom: 1px solid var(--c-rule); }
-        .db-kv a, .db-sectors a { color: var(--c-ink) !important; }
+        .db-kv a { color: var(--c-ink) !important; }
         .db-lede { margin: 0 0 4px; font-size: var(--fs-13); color: var(--c-ink); }
         /* Streamlit fades st.caption to opacity 0.6, which took our muted grey to
            3.5:1 on white (audit, 8 Nov 2026; WCAG AA needs 4.5:1). Full opacity
            keeps the muted token's own colour, about 6.6:1. */
         [data-testid="stCaptionContainer"] { opacity: 1 !important; color: var(--c-muted) !important; }
-        /* Coming up for the book: days on a rule, ticker in bold (as tipsheet's "Coming up") */
-        .db-cal { margin-top: 4px; }
-        .db-cal-day h3 { font-family: inherit !important; font-size: var(--fs-12) !important; font-weight: 600 !important; color: var(--c-ink) !important; margin: 10px 0 0 !important; padding: 0 0 4px !important; border-bottom: 1px solid var(--c-rule_strong); letter-spacing: 0; }
-        .db-cal-day ul { list-style: none; margin: 0 !important; padding: 0 !important; }
-        .db-cal-day li { margin: 0 !important; padding: 5px 0 !important; font-size: var(--fs-13); color: var(--c-text_2); border-bottom: 1px solid var(--c-rule); }
-        .db-cal-day li b { color: var(--c-ink); font-weight: 600; margin-right: 6px; }
-        .db-cal-tag { font-size: var(--fs-12); color: var(--c-muted); border: 1px solid var(--c-rule_strong); border-radius: 2px; padding: 0 4px; margin-right: 6px; }
-        .db-cal-check { color: var(--c-muted) !important; font-style: italic; }
         /* A card's figures as rows: label left, figure right, hairlines (as .mq tables) */
         .db-fig { width: 100%; border-collapse: collapse; font-size: var(--fs-13); font-variant-numeric: tabular-nums; margin: 8px 0 2px; }
         .db-fig th { font-size: var(--fs-12); font-weight: 500; color: var(--c-muted); text-align: right; padding: 4px 0 4px 8px; border-bottom: 1px solid var(--c-rule_strong); }
@@ -2039,18 +1963,17 @@ def inject_custom_css() -> None:
         .db-flag { margin: 4px 0; font-size: var(--fs-13); font-weight: 600; color: var(--c-down); }
         .db-note { margin: 6px 0 0; font-size: var(--fs-13); color: var(--c-muted); }
         .db-mh img { display: block; margin-top: 8px; }
-        .db-size, .db-sectors { width: 100%; border-collapse: collapse; font-size: var(--fs-13); }
-        .db-size th, .db-size td, .db-sectors th, .db-sectors td { padding: 6px 8px 6px 0;
+        .db-size { width: 100%; border-collapse: collapse; font-size: var(--fs-13); }
+        .db-size th, .db-size td { padding: 6px 8px 6px 0;
             border-bottom: 1px solid var(--c-rule_soft); text-align: right; font-weight: 400; }
-        .db-size th:first-child, .db-sectors th { text-align: left; font-weight: 600; color: var(--c-ink); }
+        .db-size th:first-child { text-align: left; font-weight: 600; color: var(--c-ink); }
         .db-size thead th { font-size: var(--fs-12); font-weight: 600; color: var(--c-muted); border-bottom: 1px solid var(--c-rule); }
         .db-size thead th small { display: block; font-size: var(--fs-12); font-weight: 400; color: var(--c-muted); }
         .db-size td small { display: inline-block; min-width: 46px; margin-left: 6px; font-size: var(--fs-12); font-weight: 400; color: var(--c-muted); }
-        .db-size td b, .db-size td, .db-sectors td { font-family: var(--font-mono); }
+        .db-size td b, .db-size td { font-family: var(--font-mono); }
         .db-size td b { font-weight: 600; }
         .db-size tr.db-base th, .db-size tr.db-base td { color: var(--c-muted); }
-        .db-size .up, .db-sectors .up { color: var(--c-up); } .db-size .down, .db-sectors .down { color: var(--c-down); }
-        .db-sectors td.db-n { color: var(--c-muted); font-family: var(--font-ui); font-size: var(--fs-12); }
+        .db-size .up { color: var(--c-up); } .db-size .down { color: var(--c-down); }
         @media (max-width: 640px) {
             .st-key-db_page [data-testid="stHorizontalBlock"] { gap: 18px !important; }
             .db-risk-row { grid-template-columns: 1fr auto; row-gap: 2px; padding: 6px 0; }
@@ -2151,8 +2074,8 @@ def percent_unit(column: object) -> str | None:
     return None
 
 
-# Per-share prices are quoted to the paisa. Rounding them to the rupee -- which
-# is what "two decimals only below 100" did to every stock above 100 rupees --
+# Per-share prices are quoted to the cent. Rounding them to the dollar -- which
+# is what "two decimals only below 100" did to every stock above $100 --
 # means an entry of 157.65 and an exit of 168.40 print as 158 and 168, and the
 # +6.8% beside them looks wrong because, at the precision shown, it is.
 _PER_SHARE_PRICE_KEYS = ("CMP", "PRICE", "STOP LOSS", "CHAND", "ENTRY", "EXIT")
@@ -2168,6 +2091,27 @@ def _is_pct_text_column(col: pd.Series) -> bool:
         return False
     vals = [str(v).strip() for v in col.dropna() if str(v).strip() not in ("", "—", "-")]
     return bool(vals) and all(_PCT_TEXT.fullmatch(v) for v in vals)
+
+
+# What a cell sorts by, from its printed text: a date as a date ("2 Nov 2026" is
+# after "30 Oct 2026"), a figure as a number with its sign. The site prints
+# U+2212 for a minus, which parseFloat reads as no number at all: losses used
+# to sort as text among the gains. null when the text is neither.
+_SORT_VALUE_JS = r"""
+function sortValue(text) {
+    const MONTHS = 'janfebmaraprmayjunjulaugsepoctnovdec';
+    const d = text.match(/^(?:(\d{1,2}) )?([A-Za-z]{3})[a-z]* (\d{4})$/);
+    const m = d ? MONTHS.indexOf(d[2].toLowerCase()) : -1;
+    if (m >= 0 && m % 3 === 0) return Date.UTC(+d[3], m / 3, +(d[1] || 1));
+    if (/^\d{4}-\d{2}(-\d{2})?$/.test(text)) return Date.parse(text);
+    if (/^[▲▼—]/.test(text)) {
+        const move = parseFloat(text.replace(/[▲▼—\s]/g, ''));
+        return isNaN(move) ? null : (text[0] === '▼' ? -move : move);
+    }
+    const n = parseFloat(text.replace(/\u2212/g, '-').replace(/[$,×%+#]/g, '').trim());
+    return isNaN(n) ? null : n;
+}
+"""
 
 
 def render_saas_table(
@@ -2672,6 +2616,7 @@ body::-webkit-scrollbar,
     </table>
 </div>
 <script>
+{_SORT_VALUE_JS}
 document.addEventListener('DOMContentLoaded', function() {{
     const table = document.querySelector('.saas-table');
     if (!table) return;
@@ -2680,6 +2625,12 @@ document.addEventListener('DOMContentLoaded', function() {{
 
     thList.forEach((th, colIdx) => {{
         let currentDir = 'none';
+        // Reachable and announced without a mouse, as in the Screener's table.
+        th.tabIndex = 0;
+        th.setAttribute('aria-sort', 'none');
+        th.addEventListener('keydown', e => {{
+            if (e.key === 'Enter' || e.key === ' ') {{ e.preventDefault(); th.click(); }}
+        }});
 
         th.addEventListener('click', function() {{
             currentDir = (currentDir === 'asc') ? 'desc' : 'asc';
@@ -2688,11 +2639,14 @@ document.addEventListener('DOMContentLoaded', function() {{
                 const icon = otherTh.querySelector('.sort-indicator');
                 if (icon) icon.remove();
                 if (otherTh !== th) otherTh.removeAttribute('data-sort-dir');
+                otherTh.setAttribute('aria-sort', 'none');
             }});
 
             th.setAttribute('data-sort-dir', currentDir);
+            th.setAttribute('aria-sort', currentDir === 'asc' ? 'ascending' : 'descending');
             const ind = document.createElement('span');
             ind.className = 'sort-indicator';
+            ind.setAttribute('aria-hidden', 'true');
             ind.textContent = currentDir === 'asc' ? ' ▲' : ' ▼';
             th.appendChild(ind);
 
@@ -2713,23 +2667,10 @@ document.addEventListener('DOMContentLoaded', function() {{
                 const blankB = (txtB === '—' || txtB === '');
                 if (blankA || blankB) return (blankA === blankB) ? 0 : (blankA ? 1 : -1);
 
-                if (txtA.startsWith('▲') || txtA.startsWith('▼') || txtA.startsWith('—')) {{
-                    let numA = parseFloat(txtA.replace(/[▲▼—\\s]/g, '')) * (txtA.startsWith('▼') ? -1 : 1);
-                    let numB = parseFloat(txtB.replace(/[▲▼—\\s]/g, '')) * (txtB.startsWith('▼') ? -1 : 1);
-                    if (!isNaN(numA) && !isNaN(numB)) {{
-                        return currentDir === 'asc' ? (numA - numB) : (numB - numA);
-                    }}
-                }}
-
-                let cleanA = txtA.replace(/[$₹,×%+#]/g, '').trim();
-                let cleanB = txtB.replace(/[$₹,×%+#]/g, '').trim();
-                let valA = parseFloat(cleanA);
-                let valB = parseFloat(cleanB);
-
-                if (!isNaN(valA) && !isNaN(valB) && cleanA !== '' && cleanB !== '') {{
+                const valA = sortValue(txtA), valB = sortValue(txtB);
+                if (valA !== null && valB !== null) {{
                     return currentDir === 'asc' ? (valA - valB) : (valB - valA);
                 }}
-
                 return currentDir === 'asc' ? txtA.localeCompare(txtB) : txtB.localeCompare(txtA);
             }});
 

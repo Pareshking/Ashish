@@ -1,4 +1,4 @@
-"""NSE Momentum Dashboard -- production entry point.
+"""US Momentum Terminal -- production entry point.
 
 Resolves the reader's settings, loads prices through the cached pipeline,
 serves the precomputed ranking when its contract matches (computing it
@@ -79,7 +79,6 @@ with app_import_guard():
         fetch_benchmark_history,
         get_market_regime,
     )
-    from src.loaders.tv_loader import load_tv_classification
     # Imported HERE, on the script thread, before load_all_data's thread pool.
     # The pool's ranking download imported src.storage.reader lazily while
     # the script thread imported it through r2_streamlit, and Python's import
@@ -190,7 +189,7 @@ metrics.note("ranking_weights", [round(w, 6) for w in weights])
 # Defaults from config, the same constants the Configuration tab renders with.
 sector_cap = resolve("cfg_sc", round(DEFAULT_SECTOR_CAP * 100), lo=15, hi=50) / 100.0
 stock_cap = resolve("cfg_stc", round(DEFAULT_STOCK_CAP * 100), lo=2, hi=15) / 100.0
-# The liquidity floor, ₹ Cr of 20-day average traded value; 0 when off.
+# The liquidity floor, $M of 20-day average traded value; 0 when off.
 liquidity_floor_cr = (float(resolve("cfg_lfv", liquidity.DEFAULT_FLOOR_CR, lo=1, hi=500))
                       if resolve("cfg_lf", False) else 0.0)
 
@@ -514,13 +513,6 @@ def _resolve_price_source(symbols):
     return src, _shared(deep)
 
 
-@st.cache_data(show_spinner=False, ttl=86400)
-def _load_tv_cached() -> dict:
-    # load_tv_classification read from disk on every Streamlit rerun with no
-    # caching at all. TV sector data changes at most once a day.
-    return load_tv_classification()
-
-
 # Bounded. Unbounded, every weight vector anyone tried stayed for an hour:
 # the ranking cache held the whole engine with the ranking, 56 MB an entry,
 # and five slider moves took the process from 117 MB of cache to 449 MB
@@ -658,8 +650,8 @@ def load_all_data(indices: list[str], system: str = SYSTEM_750):
         # decides for BOTH the app and the nightly precompute, so the two
         # cannot end up scoring different data while the ranking contract
         # still matches -- a wrong answer served fast, which nothing
-        # downstream could detect. Screener first, NSE for what it lacks; no
-        # Yahoo (owner, 2026-10-02).
+        # downstream could detect. One source here: the committed
+        # Yahoo store (src/loaders/price_source.py).
         with metrics.stage("price_source"):
             _src, _deep_close = _resolve_price_source(symbols)
             if _src is None:
@@ -932,48 +924,7 @@ if rank_df.empty:
     _emit_startup_metrics("empty_ranking")
     st.stop()
 
-# Merge TradingView granular classification
-tv_map = _load_tv_cached()
-
-
-def _with_tv(frame: pd.DataFrame) -> pd.DataFrame:
-    if tv_map:
-        frame["TV_Sector"] = frame["Symbol"].map(
-            lambda s: tv_map.get(s, {}).get("TV_Sector", "")
-        )
-        frame["TV_Industry"] = frame["Symbol"].map(
-            lambda s: tv_map.get(s, {}).get("TV_Industry", "")
-        )
-    else:
-        frame["TV_Sector"] = ""
-        frame["TV_Industry"] = frame.get("Industry", "")
-    return frame
-
-
-rank_df = _with_tv(rank_df)
-
-# ── The system ───────────────────────────────────────────────────────────────
-# Owner, 2026-09-27: three systems in one app, chosen in Configuration, and
-# every page follows the choice. The data above is the chosen system's.
-if system != SYSTEM_750:
-    # One taxonomy per system. NSE's industry names exist only for the 750, so
-    # Combined would mix two (37 "industries" where there are ~20): Nano Cap
-    # and Combined group every stock by its TradingView sector, falling back
-    # to the list's industry where TradingView has none.
-    _blank = rank_df["TV_Sector"].fillna("") == ""
-    rank_df.loc[_blank, "TV_Sector"] = rank_df.loc[_blank, "Industry"]
-    rank_df["Industry"] = rank_df["TV_Sector"]
 system_name = SYSTEM_NAMES[system]
-
-
-def _system_line() -> None:
-    """Paresh's footnote for its secondary systems; one system here."""
-    return
-
-
-def _before_inception() -> bool:
-    """Paresh's secondary systems had a later first book; the S&P 500 does not."""
-    return False
 
 
 def _record_start() -> str:
@@ -1015,8 +966,8 @@ def _page_screener() -> None:
     render_ranking_view(
         rank_df, adj_close, high_prices, low_prices, volume_data,
         open_prices=data.get("open_prices"),
+        close_prices=data["close_prices"],
         regime=regime_data,
-        footnote=_system_line,
         book_symbols=_screener_book(),
     )
 
@@ -1066,10 +1017,9 @@ def _page_backtest() -> None:
             + _record_start(),
         )
         return
-    # US (10 Nov 2026): the record starts Nov 2026, so clipping the backtest at
-    # inception (Paresh's rule) would leave "Last 6 completed months" empty
-    # until December. It reports the six completed months before today, as
-    # a backtest on today's list (said on the page); TODO B10.
+    # The record starts Nov 2026, so clipping the backtest at inception would
+    # leave "Last 6 completed months" empty until December. It reports the six
+    # completed months before today, on the point-in-time lists.
     extra_args = ({
         "months": months,
         "membership": systems.membership_for(system),
@@ -1094,7 +1044,6 @@ def _page_actions() -> None:
     # month-to-date (record_run), so the two pages describe one portfolio.
     render_actions_view(
         rank_df, deep_adj_close, fetch_benchmark_history(period="5y"),
-        model_book_note=_record_start() if _before_inception() else None,
         system=system,
     )
 

@@ -9,6 +9,7 @@ import time
 import pandas as pd
 import streamlit as st
 
+from src.engine.pipeline import price_fingerprint
 from src.ui.widget_state import mirror_key, remember
 from src.ui.system_param import keep_system_only, stock_href
 
@@ -110,14 +111,13 @@ def _kept(key: str, default, options: list | None = None):
         return default
     return value
 
-_SEARCH_KINDS = {"[STOCK] ": "", "[INDEX] ": "index", "[INDUSTRY] ": "industry",
-                 "[SECTOR] ": "sector", "[TV_INDUSTRY] ": "sub-industry"}
+_SEARCH_KINDS = {"[STOCK] ": "", "[INDEX] ": "index", "[SECTOR] ": "sector"}
 
 
 def search_label(value: str) -> str:
     """What the search list shows for an option (audit F36). The value keeps its
-    bracketed kind, which the handlers read; the reader sees "LAURUSLABS ·
-    Healthcare" and "Healthcare · industry", not "[STOCK]" or "[INDUSTRY]"."""
+    bracketed kind, which the handlers read; the reader sees "LLY ·
+    Health Care" and "Health Care · sector", not "[STOCK]" or "[SECTOR]"."""
     for tag, kind in _SEARCH_KINDS.items():
         if value.startswith(tag):
             rest = value[len(tag):]
@@ -224,15 +224,12 @@ def render_ranking_view(
     low_prices: pd.DataFrame | None = None,
     volume_data: pd.DataFrame | None = None,
     open_prices: pd.DataFrame | None = None,
+    close_prices: pd.DataFrame | None = None,
     regime=None,
-    footnote=None,
     book_symbols=None,
 ) -> None:
     """The Screener: market strip, search and presets, the ranking table, and
     this month's top-50 moves. ?stock=SYMBOL opens that stock's page instead.
-
-    footnote, if given, is called after the top-50 moves: Nano Cap and
-    Combined say there what is ranked and what is too new to rank.
     """
     # ── Stock detail route ───────────────────────────────────────────────────
     # ?stock=SYMBOL opens the detail page instead of the screener. A query
@@ -240,7 +237,7 @@ def render_ranking_view(
     # it can be shared or bookmarked, and it is the only mechanism a link
     # inside the hand-built HTML table can reach -- those cells cannot call
     # back into Python.
-    # Reduced to the characters an NSE ticker can hold (M&M, BAJAJ-AUTO): the
+    # Reduced to the characters a ticker can hold (BRK-B): the
     # value is whatever the URL says, and it is echoed back on a miss.
     requested = re.sub(
         r"[^A-Z0-9&._-]", "", str(st.query_params.get("stock") or "").strip().upper()
@@ -274,6 +271,7 @@ def render_ranking_view(
             low_prices=low_prices,
             volume_data=volume_data,
             open_prices=open_prices,
+            close_prices=close_prices,
             on_back=_back,
         )
         return
@@ -288,15 +286,8 @@ def render_ranking_view(
 
     # Build dynamic predictive search suggestions.
     #
-    # The Indices column stores SHORT FORMS -- "N50", "NN50", "MID150",
-    # "SMALL250", "MICRO250" -- because indices_loader writes
-    # SHORT_FORMS.get(name, name). The option list used to add the long names
-    # ("S&P 500", "NIFTY MIDCAP 150", and a "S&P 500" the app does not even
-    # load as a constituent index) on top of the tags, and the filter matched
-    # by substring. On the real 750-symbol universe that gave 11 options of
-    # which 6 returned an empty screener.
-    #
-    # So: one option per tag ACTUALLY present, labelled with the index's real
+    # The Indices column stores SHORT FORMS ("SP500", "SP400", "SP600"), as
+    # indices_loader writes them (config.SHORT_FORMS). One option per tag ACTUALLY present, labelled with the index's real
     # name, and the tag carried alongside for an exact match.
     tag_to_name = {short: long for long, short in SHORT_FORMS.items() if short}
     present_tags: set[str] = set()
@@ -310,30 +301,10 @@ def render_ranking_view(
         f"[INDEX] {tag_to_name.get(tag, tag)}": tag for tag in present_tags
     }
     idx_opts = sorted(idx_label_to_tag)
-    ind_opts = (
-        sorted(
-            [
-                f"[INDUSTRY] {i}"
-                for i in rank_df["Industry"].dropna().unique()
-                if str(i).strip()
-            ]
-        )
-        if "Industry" in rank_df.columns
-        else []
-    )
     sec_opts = sorted(
-        [
-            f"[SECTOR] {s}"
-            for s in rank_df.get("TV_Sector", pd.Series()).dropna().unique()
-            if str(s).strip()
-        ]
-    )
-    tv_ind_opts = sorted(
-        [
-            f"[TV_INDUSTRY] {i}"
-            for i in rank_df.get("TV_Industry", pd.Series()).dropna().unique()
-            if str(i).strip()
-        ]
+        f"[SECTOR] {i}"
+        for i in rank_df.get("Industry", pd.Series(dtype=str)).dropna().unique()
+        if str(i).strip()
     )
     # Built with pandas string concatenation rather than a row loop. This list
     # is rebuilt on every rerun of the screener -- the whole universe, sorted,
@@ -358,7 +329,7 @@ def render_ranking_view(
         f"[STOCK] {sym} — {ind}" for sym, ind in zip(_symbols, _industries)
     ]
 
-    search_options = stock_opts + idx_opts + ind_opts + sec_opts + tv_ind_opts
+    search_options = stock_opts + idx_opts + sec_opts
 
     # ── Page header ──────────────────────────────────────────────────────────
 
@@ -407,31 +378,34 @@ def render_ranking_view(
     with st.container(key="scr_toolbar", horizontal=True, vertical_alignment="center",
                       gap="small"):
         selected_search = st.selectbox(
-            "Search stock, industry or index",
+            "Search stock, sector or index",
             options=search_options,
             index=None,
-            placeholder="Search stock, industry or index",
+            placeholder="Search stock, sector or index",
             key="rank_search_predictive",
             label_visibility="collapsed",
             format_func=search_label,
             on_change=_open_searched_stock,
             width=260,
         )
+        # On the run right after Reset the values come from session state; a
+        # default as well would make Streamlit print a warning on the page.
+        _was_reset = st.session_state.pop("_scr_reset", False)
         filt = st.pills(
             "Presets",
             list(preset_counts),
-            default=_kept("rank_quick_pills", "All Universe", list(preset_counts)),
+            default=None if _was_reset else _kept("rank_quick_pills", "All Universe", list(preset_counts)),
             format_func=lambda o: f"{preset_names[o]} {preset_counts[o]}",
             key="rank_quick_pills",
             label_visibility="collapsed",
             width="content",
         )
-        with st.popover("Filters & sort", icon=":material/tune:", width="content"), \
+        with st.popover("Filters & columns", icon=":material/tune:", width="content"), \
                 st.container(key="scr_filters"):
             # On a phone theme.py pins this panel to the bottom of the screen
             # as a sheet; on a desktop it is an ordinary dropdown.
             # Largest companies first, in the names the table uses.
-            _order = ["N50", "NN50", "MID150", "SMALL250", "MICRO250"]
+            _order = list(INDEX_NAMES)
             index_names = {
                 tag: INDEX_NAMES.get(tag, tag_to_name.get(tag, tag))
                 for tag in sorted(present_tags, key=lambda t: (_order.index(t) if t in _order else 99, t))
@@ -440,7 +414,8 @@ def render_ranking_view(
                 "Index",
                 list(index_names),
                 selection_mode="multi",
-                default=[t for t in (_kept("rank_index_filter", []) or []) if t in index_names],
+                default=None if _was_reset else [
+                    t for t in (_kept("rank_index_filter", []) or []) if t in index_names],
                 format_func=lambda t: index_names.get(t, t),
                 key="rank_index_filter",
             )
@@ -462,7 +437,8 @@ def render_ranking_view(
             density_mode = st.segmented_control(
                 "Columns",
                 _DENSITY_OPTIONS,
-                default=_kept("rank_density_mode", _DEFAULT_DENSITY, list(_DENSITY_OPTIONS)),
+                default=None if _was_reset else _kept(
+                    "rank_density_mode", _DEFAULT_DENSITY, list(_DENSITY_OPTIONS)),
                 format_func=_density_label,
                 key="rank_density_mode",
             )
@@ -493,30 +469,16 @@ def render_ranking_view(
     view["Held"] = view["Symbol"].isin(set(book_symbols or ()))
     # Sessions at a new 52-week high in the last month and three: a stock that
     # keeps making them is strong.
-    _nh = _new_high_counts(f"{adj_close.index[-1]}_{adj_close.shape}", adj_close)
+    _nh = _new_high_counts(price_fingerprint(adj_close), adj_close)
     view["New Highs 1M"] = view["Symbol"].map(_nh["1M"]).fillna(0).astype(int)
     view["New Highs 3M"] = view["Symbol"].map(_nh["3M"]).fillna(0).astype(int)
     if selected_search and str(selected_search).strip():
         s_val = str(selected_search).strip()
-        if s_val.startswith("[INDUSTRY] "):
-            target_ind = s_val.replace("[INDUSTRY] ", "").strip()
-            view = view[view["Industry"].str.upper() == target_ind.upper()]
-        elif s_val.startswith("[SECTOR] "):
+        if s_val.startswith("[SECTOR] "):
             target_sec = s_val.replace("[SECTOR] ", "").strip()
-            view = view[
-                view.get("TV_Sector", pd.Series("", index=view.index)).str.upper()
-                == target_sec.upper()
-            ]
-        elif s_val.startswith("[TV_INDUSTRY] "):
-            target_tv_ind = s_val.replace("[TV_INDUSTRY] ", "").strip()
-            view = view[
-                view.get("TV_Industry", pd.Series("", index=view.index)).str.upper()
-                == target_tv_ind.upper()
-            ]
+            view = view[view["Industry"].str.upper() == target_sec.upper()]
         elif s_val.startswith("[INDEX] "):
-            # Exact tag membership, not a substring. "NN50" CONTAINS "N50", so
-            # substring matching returned all 100 S&P 500 + Nifty Next 50
-            # names for a filter labelled S&P 500.
+            # Exact tag membership, not a substring.
             target_tag = idx_label_to_tag.get(
                 s_val, s_val.replace("[INDEX] ", "").strip()
             ).upper()
@@ -583,7 +545,7 @@ def render_ranking_view(
     # withholding the score behind the rank makes the file impossible to audit.
     # Display order first so the familiar columns lead, then the rest.
     export_cols = export_columns(view)
-    export_df = view[export_cols]
+    export_df = view[export_cols].rename(columns={"Industry": "Sector"})   # it holds the GICS sector
     c_export.download_button(
         "Export CSV",
         _rankings_csv(_frame_key(export_df), export_df),
@@ -599,8 +561,6 @@ def render_ranking_view(
     )
 
     render_top50_changes(rank_df, adj_close)
-    if footnote is not None:
-        footnote()
 
     render_data_quality_footer(
         total_stocks=len(rank_df),
@@ -610,16 +570,20 @@ def render_ranking_view(
     )
 
 
+# What Reset puts back, by widget.
+_FILTER_DEFAULTS = {"rank_index_filter": [], "rank_only_passing": False,
+                    "rank_density_mode": _DEFAULT_DENSITY, "rank_quick_pills": "All Universe"}
+
+
 def _reset_screener_filters() -> None:
-    # Popped, not assigned: each of these widgets passes its own default, and
-    # a session-state value on top of a default makes Streamlit print a
-    # warning on the page.
-    for key in ("rank_index_filter", "rank_only_passing",
-                "rank_density_mode", "rank_quick_pills"):
-        st.session_state.pop(key, None)
+    # Written, not popped: the browser keeps its own copy of each widget and
+    # sent the old choice back with the next click, so the filters returned.
+    for key, value in _FILTER_DEFAULTS.items():
+        st.session_state[key] = value
         st.session_state.pop(mirror_key(key), None)
         if _URL_KEYS[key] in st.query_params:
             del st.query_params[_URL_KEYS[key]]
+    st.session_state["_scr_reset"] = True
     st.session_state.pop("scr_show_all", None)
 
 

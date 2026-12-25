@@ -1,3 +1,3 @@
 """
-Modular views package for NSE Momentum Dashboard.
+Modular views package for the US Momentum Terminal.
 """

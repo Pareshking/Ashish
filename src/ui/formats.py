@@ -1,4 +1,4 @@
-"""How numbers read on the site: one place for signs, rupees and percentages.
+"""How numbers read on the site: one place for signs, dollars and percentages.
 
 House style (pre-launch audit F5/F6, owner 7 Nov 2026):
 
@@ -34,21 +34,6 @@ def signed(v: float, digits: int = 1, plus: bool = True) -> str:
     return f"{sign}{abs(r):.{digits}f}"
 
 
-def indian_group(whole: int) -> str:
-    """Digits in Indian grouping: 2827942 -> "28,27,942"."""
-    s = str(abs(int(whole)))
-    if len(s) <= 3:
-        return s
-    head, tail = s[:-3], s[-3:]
-    pairs = []
-    while len(head) > 2:
-        pairs.insert(0, head[-2:])
-        head = head[:-2]
-    if head:
-        pairs.insert(0, head)
-    return ",".join(pairs) + "," + tail
-
-
 def usd(x, decimals: int = 0, plus: bool = False) -> str:
     """$ amount in thousands grouping: "$1,234,567", "−$954", "$2,340.00"."""
     v = _finite(x)
@@ -69,12 +54,13 @@ def usd_short(x, plus: bool = False) -> str:
     sign = MINUS if v < 0 else ("+" if plus and v > 0 else "")
     a = abs(v)
     for div, unit in ((1e12, "T"), (1e9, "B"), (1e6, "M"), (1e3, "K")):
-        if a >= div:
+        # Rounded first, so $999.96M reads "$1.0B" and not "$1,000.0M".
+        if a >= div * 0.99995:
             return f"{sign}${a / div:,.1f}{unit}"
     return f"{sign}${a:,.0f}"
 
 
-# Paresh's name; every call site now gets dollars.
+# The name older call sites use.
 inr = usd
 
 

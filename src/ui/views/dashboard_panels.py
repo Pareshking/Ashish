@@ -12,7 +12,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from src.engine.momentum_health import health, long_only
+from src.engine.momentum_health import health
 from src.ui import formats as fmt
 from src.ui.tokens import C
 
@@ -24,10 +24,6 @@ CHECK_FILE = ROOT / "data" / "momentum_health_check.json"
 # month once its return is in, so the card read September on a 9 Nov
 # page (audit U-M8); this is the same reading, a month earlier.
 QUALIFIED_LATEST = ROOT / "data" / "momentum_health_latest.json"
-# The independent check of the spread: Kenneth French's US momentum factor
-# (UMD), to be measured when data/momentum_health.csv is first built
-# (docs/TODO.md B16). Until then the captions claim no correlation.
-FACTOR_CHECK = "against Kenneth French's US momentum factor: not yet measured"
 
 
 @st.cache_data(show_spinner=False, ttl=3600)
@@ -53,29 +49,6 @@ def percentile_word(p: float) -> str:
             else "above usual" if p < 80 else "strong")
 
 
-def bars_read(values: list[float], labels: list[str], *, money: bool = False) -> str:
-    """The figures a hover tooltip would give, printed under the chart.
-
-    These bar strips are pictures (a data-URI image), so there is nothing to
-    hover. Owner, 8 Nov 2026: print the figures rather than make the strip
-    interactive - a tooltip is not reachable by touch at all, and an
-    interactive chart here costs about half a second and 760 KB on the page a
-    reader sees first (measured: the Dashboard draws in 2.4s with four picture
-    charts, Breadth in 3.2s with six interactive ones).
-    """
-    if not values or len(values) != len(labels):
-        return ""
-    def _say(v: float) -> str:
-        return fmt.usd_short(v, plus=True) if money else f"{fmt.signed(v)} pts"
-
-    hi = max(range(len(values)), key=lambda i: values[i])
-    lo = min(range(len(values)), key=lambda i: values[i])
-    parts = [f"highest {_say(values[hi])} ({labels[hi]})", f"lowest {_say(values[lo])} ({labels[lo]})"]
-    if len(values) - 1 not in (hi, lo):
-        parts.append(f"latest {_say(values[-1])} ({labels[-1]})")
-    return " \u00b7 ".join(parts)
-
-
 def _bars_svg(values: list[float], width: int = 300, height: int = 64) -> str:
     """Monthly spreads as diverging bars, as a data-URI image (st.html strips inline SVG)."""
     if not values:
@@ -92,32 +65,6 @@ def _bars_svg(values: list[float], width: int = 300, height: int = 64) -> str:
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">'
            f'<line x1="0" x2="{width}" y1="{mid}" y2="{mid}" stroke="{C.rule}" stroke-width="1"/>{"".join(bars)}</svg>')
     return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
-
-
-def momentum_health_html(spreads: pd.DataFrame | None) -> str | None:
-    h = health(spreads) if spreads is not None else None
-    if h is None:
-        return None
-    month = pd.Period(h["month"], freq="M")
-    t12, last = h["trailing_12m"], h["month_spread"]
-    word = percentile_word(h["percentile"])
-    lede = (f"Over the last 12 months the top 100 of our ranking beat the bottom 100 by "
-            f"{fmt.signed(t12)} pts: {word} ({ordinal(round(h['percentile']))} percentile since 2010). "
-            f"{month.strftime('%B')}: {fmt.signed(last)} pts.")
-    if t12 < 0:
-        lede = (f"Over the last 12 months the top 100 of our ranking trailed the bottom 100 by "
-                f"{fmt.signed(abs(t12), plus=False)} pts: {word} ({ordinal(round(h['percentile']))} percentile "
-                f"since 2010). {month.strftime('%B')}: {fmt.signed(last)} pts.")
-    crash = (f'<p class="db-flag">{month.strftime('%B')} was in the worst 10% of months since 2010: momentum '
-             "stocks fell well behind the laggards.</p>") if h["crash"] else ""
-    recent = spreads.tail(24)["spread"].astype(float).tolist()
-    img = _bars_svg(recent)
-    alt = (f"Monthly spread, top 100 minus bottom 100, last {len(recent)} months: from "
-           f"{fmt.signed(min(recent))} to {fmt.signed(max(recent))} pts.")
-    tone = "up" if t12 > 0 else "down" if t12 < 0 else ""
-    return (f'<div class="db-mh"><div class="db-big {tone}">{fmt.signed(t12)}<span> pts, 12 months</span></div>'
-            f'<p class="db-lede">{html.escape(lede)}</p>{crash}'
-            f'<img src="{img}" alt="{html.escape(alt)}" width="300" height="64" style="max-width:100%"></div>')
 
 
 def umd_html(umd: pd.DataFrame | None) -> str | None:
@@ -155,59 +102,11 @@ def _own_check() -> str:
         c = json.loads(CHECK_FILE.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return ""
-    return (f" This site's own top-minus-bottom spread is not shown: scored on today's S&P 1500 list "
-            f"(no membership history before 10 Nov 2026) it averaged {fmt.signed(c['mean_spread'], 2)} pts a "
+    return (f" This site's own top-minus-bottom spread is not shown: scored on every stock with "
+            f"prices here, which leaves out most of those since delisted, it averaged {fmt.signed(c['mean_spread'], 2)} pts a "
             f"month against the factor's {fmt.signed(c['mean_umd'], 2)} ({c['first']} to {c['last']}, "
-            f"correlation {c['corr_monthly']:.2f}), the mark of survivorship bias: the losers of 2010 that "
-            "are still in the index are the ones that recovered.")
-
-
-def long_only_html(spreads: pd.DataFrame | None) -> str | None:
-    """Momentum health led by what a long-only book earns: winners against the
-    S&P 1500 (owner, 8 Nov 2026), with winners against losers kept as one row."""
-    lo = long_only(spreads)
-    if lo is None:
-        return None
-    month = pd.Period(lo["month"], freq="M")
-    t12 = lo["lead_12m"]
-    word = percentile_word(lo["percentile"])
-    lede = (f"Over the last 12 months the top 100 of our ranking (one fifth of the S&P 1500) returned "
-            f"{fmt.signed(lo['top_12m'])}% against the S&P 1500's {fmt.signed(lo['index_12m'])}%: "
-            f"{abs(t12):.1f} pts {'ahead' if t12 >= 0 else 'behind'}, {word} "
-            f"({ordinal(round(lo['percentile']))} percentile since {lo['since']}). "
-            f"{month.strftime('%B')}: {fmt.signed(lo['month_lead'])} pts.")
-    rows = []
-
-    def row(label: str, v: float | None) -> None:
-        if v is None:
-            return
-        tone = "up" if v > 0 else "down" if v < 0 else ""
-        rows.append(f'<tr><td>{html.escape(label)}</td><td class="{tone}">{fmt.signed(v)}</td></tr>')
-
-    # The top fifth split in two (owner, 8 Nov 2026), once the monthly file
-    # carries the columns; until then the momentum and breadth split, which
-    # adds to the headline exactly.
-    if lo.get("top50_12m") is not None:
-        row("Top 50 against the S&P 1500", lo["top50_12m"])
-        row("Ranks 51\u2013100 against the S&P 1500", lo["d2_12m"])
-    else:
-        row("Winners against the average stock (momentum)", lo["momentum_12m"])
-        row("Average stock against the S&P 1500 (breadth)", lo["breadth_12m"])
-    row("Winners against losers (the factor, for reference)", lo["wml_12m"])
-    table = ('<table class="db-fig"><thead><tr><th scope="col">Last 12 months</th><th scope="col">Points</th>'
-             f'</tr></thead><tbody>{"".join(rows)}</tbody></table>') if rows else ""
-    recent = lo["recent"]
-    img = _bars_svg(recent)
-    alt = (f"Monthly lead of the top 100 over the S&P 1500, last {len(recent)} months: from "
-           f"{fmt.signed(min(recent))} to {fmt.signed(max(recent))} pts.")
-    tone = "up" if t12 > 0 else "down" if t12 < 0 else ""
-    months = [f"{pd.Period(m, freq='M'):%b %Y}" for m in lo.get("recent_months", [])]
-    read = bars_read(recent, months)
-    read_html = f'<p class="db-note">Each month\u2019s lead, last {len(recent)} months: {html.escape(read)}.</p>' if read else ""
-    return (f'<div class="db-mh"><div class="db-big {tone}">{fmt.signed(t12)}<span> pts, 12 months</span></div>'
-            f'<p class="db-lede">{html.escape(lede)}</p>{table}'
-            f'<img src="{img}" alt="{html.escape(alt)}" width="300" height="64" style="max-width:100%">'
-            f'{read_html}</div>')
+            f"correlation {c['corr_monthly']:.2f}), the mark of survivorship bias: the past losers that "
+            "still have prices are mostly the ones that recovered.")
 
 
 QUARTER_WORDS = ("Few", "Fewer than usual", "More than usual", "Many")
@@ -287,7 +186,7 @@ def qualified_html(spreads: pd.DataFrame | None) -> str | None:
     since = f"{pd.Timestamp(d['date'].iloc[0]):%Y}"
     rank = (f"fewer than in {share_above * 100:.0f}% of month-ends since {since}" if share_above > share_below
             else f"more than in {share_below * 100:.0f}% of month-ends since {since}")
-    lede = (f"At the end of {when:%B %Y}, {float(last['qualified']) * 100:.0f}% of the S&P 1500 passed the strategy's "
+    lede = (f"At the end of {when:%B %Y}, {float(last['qualified']) * 100:.0f}% of the S&P 1500 stocks counted passed the strategy's "
             f"own filters (above the 50-day EMA, within 20% of the 52-week high): {rank}.")
     ev = _qualified_evidence(spreads, d, cuts)
     spark = kit.spark_img(d["qualified"].tail(24).tolist(), 120, 28, last=None)
@@ -326,6 +225,6 @@ def render(kit, left, right) -> None:
                         "next build.")
         else:
             st.html(out)
-            kit.caption("Each month-end, the share of the S&P 1500's members (as they stood then) passing the "
-                        "same filters the model applies. Line: the last 24 month-ends, on today's list before "
-                        "membership history begins (10 Nov 2026), rebuilt each month; a reading, not a forecast.")
+            kit.caption("Each month-end, the share of every stock with prices here (today's S&P 1500 and the "
+                        "former members still priced, not the list as it stood) passing the same filters the "
+                        "model applies. Line: the last 24 month-ends; a reading, not a forecast.")

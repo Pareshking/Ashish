@@ -18,7 +18,7 @@ def test_series_points_scales_fractions_to_percent():
 
 def test_the_document_loads_the_library_and_carries_the_data():
     html = lw.chart_html([{"height": 200, "series": [
-        {"name": "Strategy", "type": "line", "fmt": "rupee",
+        {"name": "Strategy", "type": "line", "fmt": "usd",
          "data": [("2026-01-01", 2e6), ("2026-02-01", 2.1e6)]}]}])
     assert "app/static/lightweight-charts.standalone.production.js" in html   # served once (F60)
     assert '"value":2100000.0' in html and "Strategy" in html

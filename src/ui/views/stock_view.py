@@ -30,23 +30,16 @@ from src.ui import page_kit as kit
 from src.engine.corporate_actions import load_events
 from src.engine.momentum import CARRIED_MARK
 from src.ui.charts import render_stock_chart
-from src.ui.components import gap_count, render_data_quality_footer, to_bool_mask
-from src.ui.screener_table import render_screener_table
+from src.ui.components import gap_count, page_footer, render_data_quality_footer, to_bool_mask
+from src.ui.screener_table import INDEX_NAMES, render_screener_table
+from src.ui.system_param import page_href
 from src.ui import formats as _fmt
 
 # ── Palette tokens ───────────────────────────────────────────────────────────
-POS   = C.up
-NEG   = C.down
-ACC   = C.ink
 INK   = C.ink
-SUB   = C.text_2
 MUTED = C.muted
 PERIODS = (1, 3, 6, 9, 12)
 _LONG = {1: "1 month", 3: "3 months", 6: "6 months", 9: "9 months", 12: "12 months"}
-
-INDEX_NAMES = {
-    "SP500": "S&P 500", "SP400": "S&P 400", "SP600": "S&P 600",
-}
 
 
 # ── Formatting primitives ────────────────────────────────────────────────────
@@ -63,7 +56,7 @@ def _num(value) -> float | None:
 
 
 def _money(value, decimals: int = 2) -> str:
-    # A share price and its levels (52W high, EMA, the -20% line) carry paise,
+    # A share price and its levels (52W high, EMA, the -20% line) carry cents,
     # as the Screener's price does (audit F66).
     v = _num(value)
     return _fmt.inr(v, decimals) if v is not None else "—"
@@ -87,10 +80,7 @@ def _ratio(value, decimals: int = 2) -> str:
 
 def _signed_pct(frac: float | None, decimals: int = 1) -> str:
     """A fraction as a signed percentage with a real minus sign."""
-    if frac is None:
-        return "—"
-    sign = "+" if frac > 0 else "−" if frac < 0 else ""
-    return f"{sign}{abs(frac) * 100:.{decimals}f}%"
+    return _fmt.pct(frac, digits=decimals)
 
 
 def _flag(row: pd.Series, col: str) -> bool:
@@ -129,12 +119,9 @@ def _render_identity(row: pd.Series, total_stocks: int) -> None:
     sym = str(row["Symbol"])
     name = str(row.get("Company Name") or "").strip() or sym
     industry = str(row.get("Industry") or "").strip()
-    sector = str(row.get("TV_Sector") or "").strip()
     tags = [t.strip().upper() for t in str(row.get("Indices") or "").split(",") if t.strip()]
 
-    # Exact tags, as indices_loader writes them (config.SHORT_FORMS). A
-    # substring test ("50" in tag) once gave every MID150/SMALL250/MICRO250
-    # stock a S&P 500 badge.
+    # Exact tags, as indices_loader writes them (config.SHORT_FORMS).
     chips = f'<span class="sp-sym">{_html.escape(sym)}</span>'
     for t in tags:
         if t in ("—", "NAN"):
@@ -160,10 +147,7 @@ def _render_identity(row: pd.Series, total_stocks: int) -> None:
             '</span>'
         )
 
-    cls_parts = [p for p in (industry, sector) if p and p.lower() != "nan"]
-    if len(cls_parts) == 2 and cls_parts[0] == cls_parts[1]:
-        cls_parts = cls_parts[:1]
-    cls_line = " · ".join(_html.escape(p) for p in cls_parts)
+    cls_line = "" if industry.lower() == "nan" else _html.escape(industry)
 
     rank = _num(row.get("Rank"))
     path = []
@@ -266,12 +250,12 @@ def _render_verdict(row: pd.Series) -> None:
         f'<div class="sv-side"><em class="{"pass" if above else "fail"}">{ema_status}</em>'
         '</div></div>'
         f'<div class="sv-card high">'
-        f'<div class="sv-main"><span class="sv-k">52W high</span>'
+        f'<div class="sv-main"><span class="sv-k">52W high, close</span>'
         f'<strong>{_html.escape(hi_value)}</strong></div>'
         f'<div class="sv-side"><em class="{"pass" if near else "fail"}">{hi_status}</em>'
         f'<span>Date</span><b>{_html.escape(hi_date or "—")}</b></div></div>'
         f'<div class="sv-card ath">'
-        f'<div class="sv-main"><span class="sv-k">ATH</span>'
+        f'<div class="sv-main"><span class="sv-k">ATH, intraday</span>'
         f'<strong>{_html.escape(ath_value)}</strong>'
         f'<b class="sv-price">{_money(ath)}</b></div>'
         f'<div class="sv-side">'
@@ -305,9 +289,11 @@ def _render_corporate_actions(symbol: str) -> None:
 
 # ── 5. LADDER ────────────────────────────────────────────────────────────────
 
-def _year_low(symbol: str, adj_close: pd.DataFrame | None,
+def _year_low(symbol: str, closes: pd.DataFrame | None,
               low_prices: pd.DataFrame | None) -> float | None:
-    for frame in (low_prices, adj_close):
+    """The lowest close of the last 252 sessions: the 52W high beside it on the
+    scale is the highest close, so the low is a close too."""
+    for frame in (closes, low_prices):
         if frame is not None and symbol in getattr(frame, "columns", []):
             s = pd.to_numeric(frame[symbol], errors="coerce").dropna().tail(252)
             if not s.empty:
@@ -347,7 +333,6 @@ def _render_price_ladder(row: pd.Series, year_low: float | None = None) -> None:
             '.sp-range-fallback b{font-size:12px;color:var(--c-muted);}'
             '.sp-range-fallback strong{font-family:var(--font-mono);font-size: 15px;color:var(--c-ink);}'
             '</style>'
-            '</section>'
         )
         return
 
@@ -430,7 +415,7 @@ def _render_price_ladder(row: pd.Series, year_low: float | None = None) -> None:
 # ── 6. RETURNS: GAIN VS PAIN ─────────────────────────────────────────────────
 
 def _benchmark_returns(day: pd.Timestamp | None) -> dict[int, float]:
-    """S&P 500 price return over each calendar window ending on the price day."""
+    """S&P 500 return, dividends reinvested, over each calendar window ending on the price day."""
     try:
         from src.loaders.price_loader import fetch_benchmark_history
 
@@ -536,7 +521,7 @@ def _render_gain_vs_pain(row: pd.Series, rank_df: pd.DataFrame) -> None:
         '<div class="gp-row gp-hdr"><span>Window</span><span class="r">Max drawdown</span><span></span>'
         '<span>Return</span><span class="r">Sharpe</span><span class="r">Among all</span></div>'
         f'{"".join(rows_html)}'
-        f'<div class="gp-foot">{_html.escape(note)}Price return, no dividends. Sharpe is the '
+        f'<div class="gp-foot">{_html.escape(note)}Dividends reinvested. Sharpe is the '
         "window's return over its volatility, as the ranking scores it (not annualised), one "
         'dot per full point. "Among all" ranks the return against every '
         'ranked stock.</div></section>'
@@ -551,7 +536,7 @@ PEERS_SHOWN = 8
 
 
 def _peer_rows(row: pd.Series, rank_df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """The industry's best-ranked stocks, with this stock always among them,
+    """The sector's best-ranked stocks, with this stock always among them,
     and the whole industry best rank first."""
     industry = row.get("Industry")
     if not industry or "Industry" not in rank_df.columns:
@@ -573,7 +558,7 @@ def _render_peers(row: pd.Series, rank_df: pd.DataFrame,
     industry = str(row.get("Industry"))
     sym = str(row["Symbol"])
     with kit.card(f"Best-ranked {industry} stocks", "sp_peers",
-                  f"{len(in_ind)} stocks in the industry"):
+                  f"{len(in_ind)} stocks in the sector"):
         render_screener_table(peers.reset_index(drop=True), adj_close, "Core", highlight=sym)
         if len(in_ind) > len(peers):
             if st.button("Show all", type="tertiary", icon=":material/open_in_full:",
@@ -614,7 +599,7 @@ def _factsheet_dialog(row: dict) -> None:
                 "Max drawdown": st.column_config.NumberColumn("Max drawdown", format="%.1f%%"),
             },
         )
-        st.caption("Return is the price change over the window; the drawdown is the "
+        st.caption("Return over the window, dividends reinvested; the drawdown is the "
                    "deepest fall from a peak inside it.")
 
     with t_trend:
@@ -643,7 +628,8 @@ def _factsheet_dialog(row: dict) -> None:
         kit.metric_row([
             kit.Metric("Horizons scored", f"{int(hz)} of 5" if hz is not None else "—"),
             kit.Metric("Gap-filled prices", _pct(r.get("FFill %"), signed=False)),
-            kit.Metric("History", "Under 6 months" if str(r.get("Short History") or "No") == "Yes" else "Full"),
+            kit.Metric("History", ("Under 6 months" if str(r.get("Short History") or "No") == "Yes" else
+                                   "12 months or more" if hz == 5 else "Under 12 months")),
         ], key="fs_data")
         if gap and gap.lower() not in ("nan", "none", "—"):
             kit.callout("Data gap", gap, "warn")
@@ -651,10 +637,10 @@ def _factsheet_dialog(row: dict) -> None:
             kit.callout("No data gaps flagged", "", "up")
 
 
-@st.dialog("Industry peers", width="large")
+@st.dialog("Sector peers", width="large")
 def _peers_dialog(industry: str, frame: pd.DataFrame, adj_close: pd.DataFrame | None = None,
                   highlight: str = "") -> None:
-    """Every ranked stock in the industry, in the Screener's table."""
+    """Every ranked stock in the sector, in the Screener's table."""
     st.caption(f"{industry}. Click a header to sort.")
     render_screener_table(frame, adj_close, "Core", highlight=highlight)
 
@@ -674,8 +660,9 @@ def _render_data_health(row: pd.Series) -> None:
         ("🔴" in gap, "A data gap in the last 12 months" if "🔴" in gap else "No data gaps"),
         (CARRIED_MARK in gap, "Price is the last print, not the ranking day's"
          if CARRIED_MARK in gap else "Price is current"),
-        (short_hist, "Less than 6 months of history" if short_hist else "Full 12-month history"),
-        (ath_src != "snapshot", "All-time high from the 20-year record" if ath_src == "snapshot"
+        (short_hist, "Less than 6 months of history" if short_hist else
+         "Full 12-month history" if hz is None or hz >= 5 else "Six months of history or more"),
+        (ath_src != "snapshot", "All-time high from the full price history" if ath_src == "snapshot"
          else "High from a 2-year window, not all-time"),
     ]
     if hz is not None and hz < 5:
@@ -728,7 +715,7 @@ def _render_exit_status(sym: str, rank_df: pd.DataFrame) -> None:
     _html_block(
         f'<div class="sp-exit {cls}"><span class="lbl">If you hold it</span>'
         f'<b>{_html.escape(STATUS_LABEL[status])}</b><span>{_html.escape(why)}</span>'
-        '<a href="/actions" target="_self">Actions →</a></div>'
+        f'<a href="{page_href("actions")}" target="_self">Actions →</a></div>'
     )
 
 
@@ -772,6 +759,7 @@ def render_stock_view(
     low_prices: pd.DataFrame | None = None,
     volume_data: pd.DataFrame | None = None,
     open_prices: pd.DataFrame | None = None,
+    close_prices: pd.DataFrame | None = None,
     *,
     on_back=None,
 ) -> None:
@@ -781,6 +769,7 @@ def render_stock_view(
         st.warning(f"{symbol} is not in the current ranking.")
         if on_back:
             on_back()
+        page_footer(rank_df)
         return
     row = match.iloc[0]
     total_stocks = len(rank_df)
@@ -802,9 +791,10 @@ def render_stock_view(
         low_prices=low_prices,
         volume_data=volume_data,
         open_prices=open_prices,
+        close_prices=close_prices,
     )
 
-    _render_price_ladder(row, _year_low(sym, adj_close, low_prices))
+    _render_price_ladder(row, _year_low(sym, close_prices, low_prices))
     _render_gain_vs_pain(row, rank_df)
     _render_peers(row, rank_df, adj_close)
     _render_data_health(row)
