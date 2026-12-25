@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pandas as pd
-import streamlit as st
 
 from src.core.config import BENCHMARK_SYMBOL
 from src.core.logger import logger
@@ -21,7 +20,8 @@ def fetch_benchmark_history(period: str = "2y", symbol: str = BENCHMARK_SYMBOL) 
         return pd.Series(dtype=float, name=symbol)
 
 
-@st.cache_data(show_spinner=False, ttl=3600)
+# No st.cache_data: benchmark_store.read() keeps the parsed file until it changes,
+# and an hour's cache here showed the last session's regime beside today's prices.
 def get_market_regime(benchmark_symbol: str = BENCHMARK_SYMBOL) -> RegimeData:
     """Benchmark close against its 200-day EMA, over the whole series."""
     try:

@@ -17,7 +17,8 @@ history; the sync handles that by rewriting the symbol everywhere it appears.
 ``data/price_corrections.csv`` (evidence with each row) mends events Yahoo left
 out. The stored files stay as Yahoo gave them; ``read_long`` and ``read_wide``
 apply the corrections on the way out. ``data/action_corrections.csv`` does the
-same for wrong dividend and split records, on ``read_actions``.
+same for wrong dividend and split records, on ``read_actions``, and
+``data/close_corrections.csv`` for one session's bad print.
 
 Open is not stored: nothing in the strategy reads it (Paresh's sources were
 close-only, and the charts draw closes).
@@ -38,6 +39,7 @@ DAILY_DIR = os.path.join(PRICES_DIR, "daily")
 ACTIONS_FILE = os.path.join(PRICES_DIR, "actions.csv")
 CORRECTIONS_FILE = os.path.join(ROOT, "data", "price_corrections.csv")
 ACTION_CORRECTIONS_FILE = os.path.join(ROOT, "data", "action_corrections.csv")
+CLOSE_CORRECTIONS_FILE = os.path.join(ROOT, "data", "close_corrections.csv")
 CORRECTION_TOLERANCE = 0.005
 
 PRICE_COLS = ["High", "Low", "Close"]
@@ -79,6 +81,21 @@ def write(df: pd.DataFrame, path: str) -> bool:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
     df.to_parquet(tmp, index=False, compression="zstd", compression_level=9)
+    os.replace(tmp, path)
+    return True
+
+
+def write_text(text: str, path: str) -> bool:
+    """Write ``text`` only if it changed, whole or not at all: the nightly job
+    commits ``data/`` even after some steps fail. Returns True if written."""
+    if os.path.exists(path):
+        with open(path) as fh:
+            if fh.read() == text:
+                return False
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w") as fh:
+        fh.write(text)
     os.replace(tmp, path)
     return True
 
@@ -125,6 +142,48 @@ def _path_holding(day: pd.Timestamp, prices_dir: str) -> str | None:
     return None
 
 
+def _stored_closes(keys: set[tuple[str, pd.Timestamp]], prices_dir: str) -> dict[tuple, float]:
+    """The closes as stored for (symbol, session) pairs; each file opened once."""
+    want: dict[str, set] = {}
+    for key in keys:
+        p = _path_holding(key[1], prices_dir)
+        if p is not None:
+            want.setdefault(p, set()).add(key)
+    got: dict[tuple, float] = {}
+    for p, part in want.items():
+        df = pd.read_parquet(p, columns=["Date", "Symbol", "Close"],
+                             filters=[("Symbol", "in", {s for s, _ in part}), ("Date", "in", {d for _, d in part})])
+        got.update({(s, d): float(v) for s, d, v in zip(df["Symbol"], df["Date"], df["Close"])})
+    return got
+
+
+def read_close_corrections(path: str = CLOSE_CORRECTIONS_FILE) -> pd.DataFrame:
+    """Single sessions Yahoo has wrong (a bad print, or a placeholder at the
+    price before), each with its evidence. Columns: Symbol, Date, PrevDate (a
+    session that is right), StoredMove (close on Date over close on PrevDate as
+    stored), PrevClose, Close, High, Low (the second source's, on its own share
+    basis), ..."""
+    if not os.path.exists(path):
+        return pd.DataFrame(columns=["Symbol", "Date", "PrevDate", "StoredMove", "PrevClose", "Close", "High", "Low"])
+    return pd.read_csv(path, parse_dates=["Date", "PrevDate"], dtype={"Symbol": str})
+
+
+def close_fixes(prices_dir: str = PRICES_DIR, corrections: pd.DataFrame | None = None) -> pd.DataFrame:
+    """The single sessions to replace: Symbol, Date, High, Low, Close on the
+    store's own basis (the stored close of PrevDate times the second source's
+    move). As with active_corrections, a row counts only while the stored move
+    is the wrong one it was written for."""
+    c = read_close_corrections() if corrections is None else corrections
+    got = _stored_closes({(r.Symbol, d) for r in c.itertuples() for d in (r.PrevDate, r.Date)}, prices_dir)
+    out = []
+    for r in c.itertuples():
+        prev, now = got.get((r.Symbol, r.PrevDate)), got.get((r.Symbol, r.Date))
+        if prev and now and abs(now / prev / r.StoredMove - 1) < CORRECTION_TOLERANCE:
+            k = prev / r.PrevClose
+            out.append((r.Symbol, r.Date, r.High * k, r.Low * k, r.Close * k))
+    return pd.DataFrame(out, columns=["Symbol", "Date", *PRICE_COLS])
+
+
 def active_corrections(prices_dir: str = PRICES_DIR, corrections: pd.DataFrame | None = None) -> pd.DataFrame:
     """The corrections the stored history still needs. One is applied only while
     the stored move over its two sessions is the uncorrected one it was written
@@ -132,18 +191,7 @@ def active_corrections(prices_dir: str = PRICES_DIR, corrections: pd.DataFrame |
     instead of being applied on top. (The move, not the price: a later split
     rescales both sessions alike.)"""
     c = read_corrections() if corrections is None else corrections
-    # Each file is opened once, for every correction it serves.
-    want: dict[str, set] = {}
-    for r in c.itertuples():
-        for day in (r.PrevDate, r.ExDate):
-            p = _path_holding(day, prices_dir)
-            if p is not None:
-                want.setdefault(p, set()).add((r.Symbol, day))
-    got: dict[tuple, float] = {}
-    for p, keys in want.items():
-        df = pd.read_parquet(p, columns=["Date", "Symbol", "Close"],
-                             filters=[("Symbol", "in", {s for s, _ in keys}), ("Date", "in", {d for _, d in keys})])
-        got.update({(s, d): float(v) for s, d, v in zip(df["Symbol"], df["Date"], df["Close"])})
+    got = _stored_closes({(r.Symbol, day) for r in c.itertuples() for day in (r.PrevDate, r.ExDate)}, prices_dir)
     keep = []
     for r in c.itertuples():
         prev, ex = got.get((r.Symbol, r.PrevDate)), got.get((r.Symbol, r.ExDate))
@@ -162,7 +210,12 @@ def read_long(prices_dir: str = PRICES_DIR, start: str | None = None, corrected:
     if not paths:
         return normalise(None)
     out = normalise(pd.concat([pd.read_parquet(p) for p in paths], ignore_index=True))
-    for r in active_corrections(prices_dir).itertuples() if corrected else ():
+    if not corrected:
+        return out
+    for r in close_fixes(prices_dir).itertuples():
+        m = (out["Symbol"] == r.Symbol) & (out["Date"] == r.Date)
+        out.loc[m, PRICE_COLS] = np.array([r.High, r.Low, r.Close], dtype="float32")
+    for r in active_corrections(prices_dir).itertuples():
         m = (out["Symbol"] == r.Symbol) & (out["Date"] < r.ExDate)
         out.loc[m, PRICE_COLS] = (out.loc[m, PRICE_COLS].astype("float64") * r.Factor).astype("float32")
         # Price times volume stays the value that traded.
@@ -224,6 +277,7 @@ def read_wide(columns: list[str], prices_dir: str = PRICES_DIR, start: str | Non
         del df
     out = {}
     fixes = [r for r in active_corrections(prices_dir).itertuples() if keep is None or r.Symbol in set(keep)]
+    prints = [r for r in close_fixes(prices_dir).itertuples() if keep is None or r.Symbol in set(keep)]
     for c in columns:
         if not pieces[c]:
             out[c] = pd.DataFrame()
@@ -235,6 +289,9 @@ def read_wide(columns: list[str], prices_dir: str = PRICES_DIR, start: str | Non
         w = w[~w.index.duplicated(keep="last")].sort_index().astype(dtype)
         w.index.name = "Date"
         w.columns.name = None
+        for r in prints if c in PRICE_COLS else ():
+            if r.Symbol in w.columns and r.Date in w.index:
+                w.loc[r.Date, r.Symbol] = getattr(r, c)
         for r in fixes:
             if r.Symbol in w.columns:
                 before = w.index < r.ExDate
@@ -292,7 +349,9 @@ def roll_up(today, prices_dir: str = PRICES_DIR) -> list[str]:
             target = file_for(pd.Timestamp(year=y, month=m, day=1), today, prices_dir)
             old = pd.read_parquet(target) if os.path.exists(target) else None
             part = pd.read_parquet(path)
-            merged = part if old is None else pd.concat([old, part], ignore_index=True)
+            # The closed period's own file wins (the last row is kept): what it
+            # already holds was written by tonight's sync, after ``path``.
+            merged = part if old is None else pd.concat([part, old], ignore_index=True)
             write(merged, target)
             os.remove(path)
             changed += [target, path]
@@ -340,13 +399,7 @@ def write_actions(actions: pd.DataFrame, path: str = ACTIONS_FILE) -> bool:
     a["Split"] = a["Split"].astype(float).round(6)
     a = a[(a["Dividend"] != 0) | (a["Split"] != 0)]
     a = a.drop_duplicates(["Date", "Symbol"], keep="last").sort_values(["Symbol", "Date"])
-    text = a.to_csv(index=False, date_format="%Y-%m-%d")
-    if os.path.exists(path) and open(path).read() == text:
-        return False
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w") as fh:
-        fh.write(text)
-    return True
+    return write_text(a.to_csv(index=False, date_format="%Y-%m-%d"), path)
 
 
 # ── wide frames for the engine ───────────────────────────────────────────────

@@ -24,10 +24,9 @@ the reader's configuration would be a wrong answer delivered fast, which is
 worse than the spinner it replaces -- so the check is exact, and anything it
 cannot verify is discarded.
 
-The published price snapshot is what makes the fingerprint match in practice.
-Production seeds from it and, now that requests are gated on DOWNLOAD_SETTLES,
-leaves it untouched until the vendor's bar settles at 22:30 ET -- so for the
-whole trading day production's frame IS the frame the job ranked.
+The committed price store is what makes the fingerprint match in practice: the
+app and the nightly job read the same files under data/, and they change only
+when that job commits a new session.
 """
 
 from __future__ import annotations

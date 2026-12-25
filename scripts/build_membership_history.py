@@ -15,8 +15,9 @@ change per month-end where the list moved, then today's snapshot), with
 different symbol later, matched on the company name), and
 data/membership_monthly.csv (Date, Index, Symbol) for audits.
 
-Independent check: scripts/check_membership_wayback.py compares month-ends
-with Wayback Machine snapshots of the same pages.
+It replaces the whole timeline: run scripts/import_sp500_history.py after it, or
+the S&P 500's lists fall back to Wikipedia's. Not checked against an archive of
+the pages (docs/DATA_CORRECTNESS.md, "Not checked").
 """
 
 from __future__ import annotations

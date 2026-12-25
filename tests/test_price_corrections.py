@@ -123,3 +123,29 @@ def test_paramount_reads_its_own_prices():
 
     members = mem.members_on(iu.index_history("sp500"), pd.Timestamp("2023-06-30"), canonical=True)
     assert "SKYD" in members and "PARA" not in members
+
+
+def test_one_bad_close_is_replaced_on_that_day_only(store, monkeypatch, tmp_path):
+    d, write = store
+    f = tmp_path / "closes.csv"
+    f.write_text("Symbol,Date,PrevDate,StoredMove,PrevClose,Close,High,Low\nAAA,2026-03-31,2026-03-30,1.2,50,51,52,49\n")
+    real = ps.read_close_corrections
+    monkeypatch.setattr(ps, "read_close_corrections", lambda path=str(f): real(path))
+    write([100.0, 120.0, 96.0])          # the event correction of 1 Apr (0.8) applies as well
+    want = {"Close": [90.0, 91.8, 96.0], "High": [90.0, 93.6, 96.0], "Low": [90.0, 88.2, 96.0]}
+    w, long = ps.read_wide(list(want), d), ps.read_long(d)
+    for c, v in want.items():
+        assert w[c]["AAA"].round(3).tolist() == v
+        assert long.loc[long["Symbol"] == "AAA", c].astype(float).round(3).tolist() == v
+    assert w["Close"]["BBB"].tolist() == [100.0, 120.0, 96.0]
+    write([50.0, 60.0, 48.0])            # a later split: still wrong, still mended
+    assert ps.read_wide(["Close"], d)["Close"]["AAA"].round(3).tolist() == [45.0, 45.9, 48.0]
+    write([100.0, 102.0, 81.6])          # Yahoo has mended it: left alone
+    assert ps.read_wide(["Close"], d)["Close"]["AAA"].iloc[1] == pytest.approx(102 * 0.9, abs=1e-3)
+
+
+def test_every_committed_close_correction_is_in_force_and_inside_its_day():
+    c = ps.read_close_corrections()
+    assert len(c) and len(ps.close_fixes()) == len(c) and c["Evidence"].str.len().min() > 40
+    assert (c["Low"] <= c["Close"]).all() and (c["Close"] <= c["High"]).all()
+    assert not c.duplicated(["Symbol", "Date"]).any()
