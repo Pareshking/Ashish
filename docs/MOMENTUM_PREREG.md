@@ -1891,3 +1891,92 @@ on the whole period are already known.
 **Expected, written now:** equal-weight decile books near the equal-weight S&P 500 (about 12%); size-weighted ones
 higher, because the largest companies led; LV and CF calmer and lower; FL erratic; no reality check under 0.10.
 Nothing goes live from this stage. No strategy, pair or rule is added after a result is seen.
+
+### Stage 10 results (25 Dec 2026)
+
+128 runs of the 16 strategies (four start dates, two costs), and L, base and F2 rerun on the same store.
+
+**Checks.** LV against SPLV, 185 months: correlation 0.995, 10.8% a year against 10.1% (the fund charges a fee).
+JTV against MTUM, 162 months: 0.89, 17.7% against 14.0%; another method, as said. Prices after the signal do not
+change any strategy's targets (`tests/test_research_published.py`). 5 Nov 2026 (JTV -14%, FL -17%) is real: ten
+chip and storage stocks fell 10-22% on a day the S&P 500 lost 4.4%.
+
+**2 Mar 2011 to 30 Nov 2026, 10 bps, mean of four start dates:**
+
+| | A year | Max DD | Sharpe | Names | Turnover | vs L (90% range) | Ahead of L | H1 / H2 | vs S&P 500 | Against L |
+|---|---|---|---|---|---|---|---|---|---|---|
+| FL | 19.60% | -58.2% | 0.66 | 8 | 178% | +6.59 (-0.3 to +19.4) | 94% | +8.7 / +4.4 | +6.04 | inconclusive |
+| F2 | 16.94% | -31.5% | 0.81 | 20 | 547% | +3.93 (+2.1 to +6.6) | 100% | +1.3 / +6.7 | +3.39 | better |
+| JTV | 15.60% | -46.2% | 0.60 | 50 | 364% | +2.59 (-3.6 to +12.5) | 81% | +0.7 / +4.5 | +2.04 | inconclusive |
+| **S&P 500 with dividends** | 13.55% | -33.7% | 0.73 | | | | | | | |
+| **L, the live rules** | 13.01% | -34.1% | 0.67 | 20 | 473% | | | | -0.55 | |
+| RM | 12.67% | -37.4% | 0.61 | 49 | 385% | -0.33 (-4.3 to +3.4) | 44% | -0.1 / -0.5 | -0.88 | reject |
+| JT | 12.63% | -37.2% | 0.58 | 50 | 377% | -0.38 (-4.2 to +4.1) | 46% | -0.7 / -0.1 | -0.93 | reject |
+| NM | 12.23% | -38.9% | 0.53 | 100 | 395% | -0.78 (-6.9 to +7.0) | 50% | -1.6 / +0.1 | -1.33 | inconclusive |
+| MAD | 11.93% | -36.2% | 0.57 | 50 | 414% | -1.08 (-4.0 to +2.2) | 31% | +0.1 / -2.3 | -1.63 | inconclusive |
+| CF | 11.86% | -34.9% | 0.68 | 50 | 188% | -1.15 (-6.9 to +2.8) | 25% | +1.0 / -3.4 | -1.70 | inconclusive |
+| SEC | 11.84% | -33.7% | 0.59 | 127 | 325% | -1.17 (-6.7 to +4.2) | 35% | -4.8 / +2.7 | -1.71 | inconclusive |
+| GH | 11.75% | -36.8% | 0.68 | 315 | 121% | -1.25 (-6.1 to +2.0) | 20% | +0.5 / -3.1 | -1.80 | reject |
+| TSM | 11.70% | -37.0% | 0.66 | 330 | 183% | -1.31 (-6.3 to +2.2) | 22% | -0.1 / -2.5 | -1.86 | reject |
+| LV | 11.08% | -35.5% | 0.71 | 100 | 64% | -1.93 (-8.5 to +2.2) | 17% | +1.5 / -5.4 | -2.48 | reject |
+| QM | 10.35% | -40.2% | 0.47 | 25 | 245% | -2.66 (-7.1 to +2.6) | 22% | -2.1 / -3.2 | -3.20 | reject |
+| DM | 9.54% | -41.6% | 0.47 | 44 | 358% | -3.47 (-7.8 to +1.2) | 12% | -3.0 / -4.0 | -4.02 | reject |
+| TF | 9.06% | -38.3% | 0.45 | 99 | 763% | -3.95 (-10.0 to +1.2) | 10% | -2.2 / -5.7 | -4.49 | reject |
+| CL | 8.61% | -33.8% | 0.45 | 12 | 473% | -4.40 (-9.3 to -0.4) | 4% | -2.3 / -6.5 | -4.94 | reject |
+| JTM | 8.48% | -36.5% | 0.48 | 19 | 632% | -4.53 (-10.1 to -0.7) | 2% | -0.5 / -8.6 | -5.08 | reject |
+
+**2020 onward:**
+
+| | A year | Max DD | Sharpe | Names | Turnover | vs L (90% range) | Ahead of L | H1 / H2 | vs S&P 500 | Against L |
+|---|---|---|---|---|---|---|---|---|---|---|
+| F2 | 21.41% | -31.5% | 0.80 | 20 | 547% | +7.31 (+3.5 to +12.5) | 100% | +6.3 / +8.4 | +7.17 | better |
+| JTV | 18.98% | -46.2% | 0.59 | 50 | 364% | +4.88 (-8.6 to +25.8) | 76% | +1.0 / +9.2 | +4.73 | inconclusive |
+| FL | 18.95% | -58.2% | 0.55 | 8 | 178% | +4.85 (-8.6 to +32.5) | 80% | +2.6 / +7.4 | +4.71 | inconclusive |
+| SEC | 16.83% | -33.7% | 0.67 | 127 | 325% | +2.73 (-9.5 to +12.9) | 65% | +4.7 / +0.5 | +2.58 | inconclusive |
+| JT | 14.29% | -36.9% | 0.52 | 50 | 377% | +0.18 (-7.8 to +8.8) | 54% | +0.5 / -0.2 | +0.04 | inconclusive |
+| **S&P 500 with dividends** | 14.25% | -33.7% | 0.62 | | | | | | | |
+| **L, the live rules** | 14.10% | -33.4% | 0.57 | 20 | 473% | | | | -0.15 | |
+| RM | 13.40% | -37.4% | 0.51 | 49 | 385% | -0.70 (-8.3 to +6.8) | 43% | +0.7 / -2.4 | -0.84 | inconclusive |
+| NM | 13.24% | -38.9% | 0.47 | 100 | 395% | -0.86 (-14.1 to +14.4) | 53% | -2.0 / +0.3 | -1.00 | inconclusive |
+| MAD | 11.91% | -36.2% | 0.46 | 50 | 414% | -2.19 (-7.9 to +4.0) | 31% | +0.9 / -5.6 | -2.33 | inconclusive |
+| DM | 10.95% | -36.1% | 0.43 | 44 | 358% | -3.15 (-11.9 to +5.5) | 31% | -5.2 / -0.9 | -3.30 | reject |
+| TSM | 10.93% | -37.0% | 0.49 | 330 | 183% | -3.17 (-13.4 to +4.0) | 21% | -0.6 / -6.1 | -3.31 | reject |
+| QM | 10.28% | -40.2% | 0.38 | 25 | 245% | -3.82 (-13.3 to +6.7) | 30% | -1.6 / -6.3 | -3.97 | reject |
+| GH | 10.02% | -36.8% | 0.45 | 315 | 121% | -4.08 (-14.5 to +2.1) | 12% | -1.6 / -6.9 | -4.22 | reject |
+| CF | 10.01% | -34.9% | 0.45 | 50 | 188% | -4.09 (-17.7 to +3.7) | 15% | -1.8 / -6.7 | -4.24 | reject |
+| CL | 8.42% | -27.9% | 0.36 | 12 | 473% | -5.68 (-15.0 to +1.6) | 10% | +2.5 / -14.3 | -5.82 | reject |
+| TF | 7.27% | -38.3% | 0.29 | 99 | 763% | -6.83 (-18.2 to +2.3) | 11% | -3.8 / -10.2 | -6.97 | reject |
+| LV | 7.18% | -35.5% | 0.32 | 100 | 64% | -6.92 (-20.8 to +0.7) | 6% | -2.6 / -11.7 | -7.07 | reject |
+| JTM | 4.91% | -36.0% | 0.19 | 19 | 632% | -9.19 (-21.1 to -1.4) | 3% | -11.3 / -6.8 | -9.33 | reject |
+
+Best of 16 against luck (reality check): FL, p = 0.34 against L and 0.38 against the S&P 500; 2020 onward JTV,
+0.79 and 0.78.
+
+**Part A.** None of the 16 is better than the live rules by the rule set above. Fourteen returned less than L over
+the whole period, and less than the S&P 500. The two that returned more:
+
+- **FL** (eight stocks): +6.6 points a year, and a fall of 58%. It fails on drawdown alone. Eight stocks, one
+  sample; the luck check says one in three.
+- **JTV** (momentum weighted by size): +2.6 points and a fall of 46%, ahead in 81% of draws.
+
+JT and JTV hold the same 50 stocks; size weights add 3.0 points. F2 and base rank the same way; size weights add 4.0.
+But NM is size-weighted too and trails, so size weights are not enough alone. **F2 reads "better" here only because
+this stage does not judge turnover; its figures were known before, and it is still ahead of the S&P 500 in 88% of
+draws, not 90%.**
+
+**Part B.** Of 153 books, 67 kept within the drawdown limit in 2011-2019. The choice was LV + FL: 17.5% a year
+against L's 12.2% then. From 2020: 14.9% against 14.1% for L (S&P 500 14.25%), Sharpe 0.56 against 0.57, ahead in
+62% of draws, behind at two of four start dates, 32nd of 153. **Fails.** Its deflated Sharpe of 0.98 (221 tried)
+says 2011-2019 was not luck by that measure; it still did not carry over. Rank correlation of the 153 between the
+periods: 0.25 on return, **0.00 on Sharpe**: which combination looked best before 2020 said nothing about risk-adjusted
+return after it.
+
+**Against what was expected.** Right: equal-weight books near 12%, LV calmer in name and lower, no reality check
+under 0.10. Wrong: LV fell 35.5%, no less than the index.
+
+**Reading.** There is no published price-only rule here to replace the live book with, alone or in pairs. The one
+lead stays F2, tracked monthly from January 2027 (TODO B69).
+
+**Known weaknesses, left as registered.** CL has no cap: with a takeover target pinned in price it once held 53% in
+one stock (CPGX, May 2016), and it held 89% in stocks on average. CF lacks its payout leg, so its result is not the
+Conservative Formula's. QM, GH and JTV rules are from memory. Sector labels are today's. S&P 500 only.

@@ -410,7 +410,7 @@ def cmd_check(args) -> None:
         b = px.resample("ME").last().pct_change().dropna()
         b.index = b.index.to_period("M")
         m = pd.concat([a, b], axis=1, keys=["ours", "etf"]).dropna().iloc[1:]
-        res[name] = {"etf": etf, "months": len(m), "first": str(m.index[0]), "last": str(m.index[-1]),
+        res[name] = {"ticker": etf, "months": len(m), "first": str(m.index[0]), "last": str(m.index[-1]),
                      "corr": float(m.corr().iloc[0, 1]),
                      **{k: float((1 + m[k]).prod() ** (12 / len(m)) - 1) for k in ("ours", "etf")}}
     (out / "check.json").write_text(json.dumps(res, indent=1))
@@ -556,7 +556,7 @@ def cmd_report(args) -> None:
     chosen = max(ok, key=lambda k: (round(tab[k]["in_cagr"], 10), -len(k)))
     t = pd.DataFrame({"+".join(k): tab[k] for k in combos}).T
     rank = t["out_cagr"].rank(ascending=False)
-    corr = {m: float(t[f"in_{m}"].corr(t[f"out_{m}"], method="spearman")) for m in ("cagr", "sharpe", "mdd")}
+    corr = {m: float(t[f"in_{m}"].rank().corr(t[f"out_{m}"].rank())) for m in ("cagr", "sharpe", "mdd")}
     a, b, a20, b20 = B[chosen][~ins], B[("L",)][~ins], series(chosen, 20.0)[~ins], series(("L",), 20.0)[~ins]
     s_out = X[10.0][("SPY", 0)].to_numpy()[~ins]
     rng = np.random.default_rng(R.SEED)
