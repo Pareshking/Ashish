@@ -1,6 +1,6 @@
 """
-Interactive visualizations for NSE Momentum Dashboard.
-Stock chart and the Relative Rotation Graph, both Highcharts.
+Interactive visualizations for the US Momentum Terminal: the stock chart
+(Lightweight Charts, src/ui/stock_chart.py) and the Relative Rotation Graph (Highcharts).
 """
 
 import json
@@ -43,8 +43,15 @@ def render_stock_chart(
     low_prices: pd.DataFrame | None = None,
     volume_data: pd.DataFrame | None = None,
     open_prices: pd.DataFrame | None = None,
+    close_prices: pd.DataFrame | None = None,
 ) -> None:
-    """Price with toggleable overlays, volume and a relative-strength pane (Highcharts Stock)."""
+    """Price with toggleable overlays, volume and a relative-strength pane.
+
+    ``close_prices`` are the traded closes, on the basis of the high and low; the
+    price and its averages are drawn from them, as the ranking measures them.
+    ``adj_close`` carries dividends and is used for the relative strength, which
+    is against the S&P 500 with dividends. Drawn from ``adj_close``, an old bar of
+    a dividend payer closed below its own low."""
     if symbol not in adj_close.columns:
         st.warning(f"No price data available for {symbol}")
         return
@@ -61,7 +68,9 @@ def render_stock_chart(
     ) or []
 
     n = TF_SESSIONS.get(tf, 126)
-    close = adj_close[symbol].dropna().iloc[-n:]
+    traded = close_prices if close_prices is not None and symbol in close_prices.columns else adj_close
+    full_close = traded[symbol].dropna()
+    close = full_close.iloc[-n:]
     if close.empty:
         st.warning(f"No price data available for {symbol}")
         return
@@ -71,7 +80,6 @@ def render_stock_chart(
 
     # Overlays are computed on the FULL history and then trimmed, so a 200-day
     # average is a real 200-day average even when only 22 sessions are shown.
-    full_close = adj_close[symbol].dropna()
     specs = {
         "20 EMA": full_close.ewm(span=20, min_periods=5).mean(),
         "50 EMA": full_close.ewm(span=50, min_periods=10).mean(),
@@ -96,8 +104,9 @@ def render_stock_chart(
     # Relative Strength vs S&P 500 — computed over the full history so the
     # ratio is stable regardless of the chosen display window.
     rs_full: pd.Series | None = None
-    if _bench_full is not None and not full_close.empty:
-        rs_full = compute_rs_series(full_close, _bench_full)
+    total_return = adj_close[symbol].dropna()
+    if _bench_full is not None and not total_return.empty:
+        rs_full = compute_rs_series(total_return, _bench_full)
 
     from src.ui.stock_chart import ChartUnavailable, render_stock_panes
 
@@ -126,8 +135,7 @@ def _script_json(obj) -> str:
     ``json.dumps`` escapes quotes and backslashes but NOT ``<``, and the HTML
     parser looks for the literal ``</script`` before JavaScript ever sees the
     string. So an Industry name or ticker of ``</script><img src=x onerror=...>``
-    -- and every one of those strings arrives from the niftyindices.com CSVs,
-    the NSE bhavcopy or Yahoo -- would close the block and inject markup.
+    -- and every one of those strings arrives from Wikipedia's lists or Yahoo -- would close the block and inject markup.
 
     ``<\/`` is the same character to a JavaScript string literal and invisible
     to the HTML parser, so the data is unchanged and the block cannot be

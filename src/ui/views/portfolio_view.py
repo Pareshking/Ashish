@@ -18,6 +18,7 @@ from src.engine.track_record import build_combined_grid, load_ledger
 from src.loaders.price_loader import fetch_benchmark_history
 from src.ui import page_kit as kit
 from src.ui import system_param
+from src.engine.exit_watch import unranked
 from src.ui.canonical_book import current_book
 from src.ui.components import _render_calendar_returns, gap_count, render_data_quality_footer
 from src.ui.charts import render_correlation_heatmap
@@ -122,6 +123,10 @@ def _benchmark_returns_from_daily(
     return day, mtd, total
 
 
+# The "industry" of a holding that no longer trades (bought out or delisted).
+ENDED_LABEL = "Cash (no longer priced)"
+
+
 def build_portfolio_tracker(
     book: pd.DataFrame,
     rank_df: pd.DataFrame,
@@ -155,10 +160,11 @@ def build_portfolio_tracker(
     out["Company"] = mapped("Company Name", "").replace("", np.nan).fillna(
         mapped("Company", "").replace("", np.nan)
     ).fillna(out["Symbol"])
-    # For S&P 500, Industry is the canonical NSE industry taxonomy.  The
-    # app may also carry TradingView sector/industry fields for other systems,
-    # but Portfolio exposure must not silently replace the NSE taxonomy here.
+    # The ranking's Industry column holds the GICS sector.
     out["Sector / Industry"] = mapped("Industry", "—").replace(["", "—"], np.nan).fillna("Not in the index now")
+    if "Price Ended" in out.columns:
+        # A stock bought out or delisted is cash, not a sector.
+        out.loc[out["Price Ended"].notna(), "Sector / Industry"] = ENDED_LABEL
     out["Current Rank"] = pd.to_numeric(mapped("Rank"), errors="coerce")
     out["Market Cap ($B)"] = pd.to_numeric(mapped("Market Cap ($B)"), errors="coerce")
 
@@ -495,8 +501,8 @@ def _daily_with_live(history: dict, table: pd.DataFrame, prices: pd.DataFrame | 
             cash = float(value) - float(current)
             live = (px * shares).sum(axis=1) + cash
             # The table marks today's holdings at their current price, the
-            # store at its adjusted close; the two differ in the paise, which
-            # read as ₹28,27,941 under the chart against ₹28,27,942 above it
+            # store at its adjusted close; the two differ in the cents, which
+            # read as one dollar less under the chart than above it
             # (audit F11). Today's point is the account value itself.
             if px.index[-1] == prices.index[-1]:
                 live.iloc[-1] = float(value)
@@ -650,7 +656,7 @@ def render_portfolio_view(calc, rank_df: pd.DataFrame) -> None:
         if col in current_view.columns:
             current_view[col] = pd.to_numeric(current_view[col], errors="coerce")
 
-    # "P&L %" is the price return since first entry (true per share); the rupee
+    # "P&L %" is the price return since first entry (true per share); the dollar
     # figures run from the latest fill, where today's shares were set.
     # "Current Rank" is the place among all ranked stocks; Actions quotes the place
     # among the qualified (audit, 8 Nov 2026: ACUTAAS 47 here, #45 there).
@@ -661,7 +667,7 @@ def render_portfolio_view(calc, rank_df: pd.DataFrame) -> None:
     # though kit.card already gives every card a stable id.
     kit.page_nav([
         ("s-portfolio_current", "Current book"),
-        ("s-portfolio_exposure", "Industry exposure"),
+        ("s-portfolio_exposure", "Sector exposure"),
         ("s-portfolio_equity", "Equity & drawdown"),
         ("s-portfolio_monthly", "Calendar returns"),
         ("s-portfolio_trades", "Trades"),
@@ -674,11 +680,16 @@ def render_portfolio_view(calc, rank_df: pd.DataFrame) -> None:
         f"{n_holdings} positions",
     ):
         render_saas_table(current_view, max_height=620, variant="portfolio")
+        # The same words Actions uses for the same holding.
+        for sym in table.loc[table["Sector / Industry"] == ENDED_LABEL, "Symbol"]:
+            said = unranked(sym, prices)
+            if said:
+                kit.caption(f"{sym}: {said[1]}.")
 
     sector = table.groupby("Sector / Industry", dropna=False).agg(
         Weight=("Weight %", "sum"), Holdings=("Symbol", "count")
     ).sort_values("Weight", ascending=False).reset_index()
-    with kit.card("Industry exposure", "portfolio_exposure"):
+    with kit.card("Sector exposure", "portfolio_exposure"):
         st.html(kit.bar_list([
             (f"{row['Sector / Industry']} ({int(row['Holdings'])})", float(row["Weight"]),
              f"{row['Weight']:.1f}%", False)

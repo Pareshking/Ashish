@@ -21,6 +21,7 @@ import argparse
 import io
 import os
 import sys
+import time
 from datetime import date
 
 import pandas as pd
@@ -98,13 +99,27 @@ def parse_list(html: str, index: str) -> pd.DataFrame:
     raise ValueError(f"{index}: no constituent table found on the page")
 
 
+def _page(s: requests.Session, url: str) -> str:
+    """One page, asked three times: a passing fault at Wikipedia should not cost
+    the night's membership."""
+    for attempt in range(3):
+        try:
+            r = s.get(url, headers=HEADERS, timeout=60)
+            r.raise_for_status()
+            return r.text
+        except requests.RequestException as exc:
+            if attempt == 2:
+                raise
+            print(f"  {url}: {type(exc).__name__}; trying again", flush=True)
+            time.sleep(10 * (attempt + 1))
+    raise AssertionError("unreachable")
+
+
 def fetch(session: requests.Session | None = None) -> pd.DataFrame:
     s = session or requests.Session()
     frames = []
     for index, url in LISTS.items():
-        r = s.get(url, headers=HEADERS, timeout=60)
-        r.raise_for_status()
-        df = parse_list(r.text, index)
+        df = parse_list(_page(s, url), index)
         lo, hi = EXPECTED[index]
         if not lo <= len(df) <= hi:
             raise ValueError(f"{index}: {len(df)} rows, expected {lo}-{hi}")
@@ -175,10 +190,11 @@ def main(argv=None) -> int:
     sh = pd.read_csv(SECTOR_HISTORY_FILE, dtype=str, keep_default_na=False) if os.path.exists(SECTOR_HISTORY_FILE) else pd.DataFrame(columns=["Symbol", "Sector", "LastSeen"])
     now = pd.DataFrame({"Symbol": current["Yahoo"], "Sector": current["Sector"], "LastSeen": as_of})
     sh = pd.concat([sh[~sh["Symbol"].isin(now["Symbol"])], now]).sort_values("Symbol")
-    sh.to_csv(SECTOR_HISTORY_FILE, index=False)
+    from src.loaders.price_store import write_text
 
-    current.assign(AsOf=as_of).to_csv(UNIVERSE_FILE, index=False)
-    hist.to_csv(HISTORY_FILE, index=False)
+    write_text(sh.to_csv(index=False), SECTOR_HISTORY_FILE)
+    write_text(current.assign(AsOf=as_of).to_csv(index=False), UNIVERSE_FILE)
+    write_text(hist.to_csv(index=False), HISTORY_FILE)
     print(f"universe {len(current)} symbols as of {as_of}: "
           + ", ".join(f"{k} {v}" for k, v in current['Index'].value_counts().sort_index().items()))
     return 0

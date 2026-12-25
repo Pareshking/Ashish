@@ -48,7 +48,7 @@ def _body() -> str:
     top_n, buffer_n, cost = int(cfg["top_n"]), int(cfg["buffer_n"]), float(cfg["cost_bps"])
     w = dict(zip(("1M", "3M", "6M", "9M", "12M"), cfg["config_weights"]))
     stock_cap, sector_cap = float(cfg["stock_cap"]), float(cfg["sector_cap"])
-    per_industry = int(sector_cap * top_n)
+    per_sector = int(sector_cap * top_n)
     weights = " · ".join(f"{k} {float(v) * 100:.0f}%" for k, v in w.items())
     score = " + ".join(f"{float(v):.2f}·z({k})" for k, v in w.items())
     return f"""
@@ -66,8 +66,10 @@ Configuration. Past months are scored on the S&amp;P 500 as it stood at each mon
 Yahoo Finance daily closes, adjusted for splits and for the spin-offs Yahoo records, with dividends reinvested.</li>
 <li><b>Score.</b> Each stock's return over 1, 3, 6, 9 and 12 months, divided by its volatility over
 the same window; each window ranked against the other stocks; the five blended ({weights}).</li>
-<li><b>Filters.</b> Above its 50-day EMA and within 20% of its 52-week high.</li>
-<li><b>Book.</b> The top {top_n} stocks that pass both filters, at most {per_industry} from one industry.
+<li><b>Filters.</b> Above its 50-day EMA and within 20% of its 52-week high, both on closes with dividends.
+From the 31 Dec 2026 ranking, a stock whose price an agreed cash takeover holds in place (volatility under 5%
+a year over 42 sessions) is neither bought nor kept: its small steady rise scores well but is not momentum.</li>
+<li><b>Book.</b> The top {top_n} stocks that pass both filters, at most {per_sector} from one sector.
 A holding stays while it ranks within the top {buffer_n} and passes both filters. From the 30 Nov 2026
 rebalance every holding goes back to 5% twice a year (March and September); in between, winners run
 (see Weighting).</li>
@@ -108,10 +110,10 @@ No liquidity filter is applied, in the record or by default in the Backtest.</p>
 <li><b>Size:</b> {top_n} stocks, each 1/{top_n} of the account at the rebalance, then held as they
 move until the next one.</li>
 <li><b>Caps:</b> a new buy is never above {stock_cap:.0%} of the account and no GICS sector is above
-{sector_cap:.0%} of the book at a rebalance, so at most {per_industry} of the {top_n} from one sector; the
+{sector_cap:.0%} of the book at a rebalance, so at most {per_sector} of the {top_n} from one sector; the
 next-ranked stock from another sector takes the place. From the 30 Nov 2026 rebalance a holding that
 is kept is trimmed only above 15%, not back to {stock_cap:.0%} (see Weighting), so a name the market has
-carried up sits above the buy size until a reset. Between rebalances prices can carry an industry past
+carried up sits above the buy size until a reset. Between rebalances prices can carry a sector past
 its cap until the next rebalance trims it.</li>
 <li><b>Buffer:</b> a holding is kept while its rank among stocks passing both filters stays within
 {buffer_n}, so a move from 18th to 24th does not trigger a sale and a repurchase.</li>
@@ -128,8 +130,8 @@ twice a year, at the March and September rebalances. In between, a holding that 
 market moved it unless it is above 15%, when it is cut to 15%, and each new buy is 5% of the account
 as it stood at the last reset, paid from cash; when cash is short the new names get fewer shares, and
 no holding is sold to pay for them. No sector is above 40% after a rebalance. The rule was chosen
-on the original Indian version of this strategy (Nifty 500, 2010&ndash;26); it has not been re-tested
-on US data. Months before the change keep the old rule.</p>
+on the original Indian version of this strategy (Nifty 500, 2010&ndash;26). Tested here on the S&amp;P 500 as it stood
+(March 2011 to October 2026, before tax), both rules returned 13.5% a year. Months before the change keep the old rule.</p>
 <p><b>Inverse volatility</b> can be tried in the Backtest: each holding's weight is proportional to
 one over its volatility over the last 63 sessions.</p>
 <pre>w_i = (1 / σ_i) / Σ_j (1 / σ_j)</pre>
@@ -137,16 +139,16 @@ one over its volatility over the last 63 sessions.</p>
 on the period; the Backtest shows both side by side.</p>
 
 <h2 id="rrg">Rotation graph</h2>
-<p>For each industry, the average daily return of its stocks is compounded and divided by the
+<p>For each sector, the average daily return of its stocks is compounded and divided by the
 benchmark's compounded return: its relative-strength line.</p>
 <ul>
 <li><b>RS-Ratio</b> (across): the line, smoothed with an exponential average over about six weeks,
 divided by its own twelve-week average.</li>
 <li><b>RS-Momentum</b> (up): RS-Ratio divided by its value one week earlier.</li>
 </ul>
-<p>Both are then expressed across industries as 100 + 6.5 × z-score, so 100 is the average industry.
+<p>Both are then expressed across sectors as 100 + 6.5 × z-score, so 100 is the average sector.
 The four quarters: <b>Leading</b> (both above 100), <b>Weakening</b> (ratio above, momentum below),
-<b>Lagging</b> (both below), <b>Improving</b> (ratio below, momentum above). Industries often move
+<b>Lagging</b> (both below), <b>Improving</b> (ratio below, momentum above). Sectors often move
 through them clockwise. The graph is a picture of rotation; it does not feed the ranking.</p>
 
 <h2 id="acting">Acting on it</h2>

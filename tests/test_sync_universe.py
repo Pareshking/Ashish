@@ -26,3 +26,27 @@ def test_history_closes_and_opens_spells():
     assert rows[("C", "S&P 600")] == ("2026-12-01", "")
     # Rerunning the same snapshot changes nothing.
     assert update_history(h, cur2, "2026-12-01").equals(h)
+
+
+def test_a_passing_fault_at_wikipedia_is_tried_again(monkeypatch):
+    import pytest
+    import requests
+
+    from scripts import sync_universe as su
+
+    monkeypatch.setattr(su.time, "sleep", lambda s: None)
+
+    class Session:
+        def __init__(self, faults):
+            self.faults = faults
+
+        def get(self, url, **kw):
+            self.faults -= 1
+            if self.faults >= 0:
+                raise requests.ConnectionError("reset")
+            r = requests.Response()
+            r.status_code, r._content = 200, b"page"
+            return r
+    assert su._page(Session(2), "u") == "page"
+    with pytest.raises(requests.ConnectionError):
+        su._page(Session(3), "u")

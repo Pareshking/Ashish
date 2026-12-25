@@ -8,9 +8,12 @@ value in $ millions, ``average_value`` -> its trailing average.
 
 from __future__ import annotations
 
+import os
+
 import pandas as pd
 import streamlit as st
 
+from src.loaders import delistings
 from src.loaders import price_store as ps
 
 START = "2008-01-01"
@@ -19,12 +22,21 @@ START = "2008-01-01"
 @st.cache_resource(show_spinner=False, ttl=3600, max_entries=1)
 def _closes(revision: str) -> pd.DataFrame:
     close = ps.read_wide(["Close"], start=START)["Close"]
+    close = delistings.apply(close)
     return ps.adjusted_close(close, ps.read_actions())
 
 
 def _revision() -> str:
+    """Changes whenever a file the frames are read from does: the names alone
+    stay the same when a split rewrites the history."""
     f = ps.files()
-    return "|".join(f["years"] + f["months"] + f["days"][-1:])
+    parts = []
+    for p in [*f["years"], *f["months"], *f["days"], ps.ACTIONS_FILE, ps.CORRECTIONS_FILE,
+              ps.ACTION_CORRECTIONS_FILE, ps.CLOSE_CORRECTIONS_FILE]:
+        if os.path.exists(p):
+            st_ = os.stat(p)
+            parts.append(f"{os.path.basename(p)}:{st_.st_mtime_ns}:{st_.st_size}")
+    return "|".join(parts)
 
 
 def load(*_args, with_value: bool = False, **_kwargs):

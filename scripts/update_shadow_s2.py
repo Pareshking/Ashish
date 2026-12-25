@@ -79,6 +79,25 @@ def weight(umd: pd.Series, month: pd.Period) -> tuple[float, str]:
     return min(1.0, TARGET / sigma), note
 
 
+def settle(key: str, row: dict, prev: dict | None, log: list, struck: str,
+           figure: str = "shadow", record: str = "strategy") -> dict:
+    """The row to keep for month ``key``: the one already recorded, unless the
+    record's own month (``record`` or its benchmark) changed since.
+
+    Forward evidence must not move when the French file is revised or a replay
+    changes; every month used to be rewritten on each run. A difference is
+    printed, not stored.
+    """
+    if prev and prev.get(record) == row[record] and prev.get("benchmark") == row["benchmark"]:
+        if abs(prev[figure] - row[figure]) > 5e-4:
+            print(f"  ! {key}: recorded {prev[figure]:+.4%}, recomputed {row[figure]:+.4%} -- recorded value stands")
+        return prev
+    if prev:
+        log.append({"on": struck, "month": key, f"previous_{figure}": prev.get(figure),
+                    f"new_{figure}": row[figure], "reason": "the record's month changed (re-strike)"})
+    return {**row, "recorded_on": prev.get("recorded_on", struck) if prev else struck}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--french-cache")
@@ -102,13 +121,9 @@ def main(argv=None) -> int:
         row = {"weight": round(w, 4), "strategy": m["strategy"], "benchmark": m["benchmark"],
                "shadow": round(w * m["strategy"] + (1 - w) * m["benchmark"] - cost, 6),
                "french_vintage": vintage, "note": note}
-        prev = (old.get("months") or {}).get(key)
-        if prev and prev.get("strategy") != row["strategy"]:
-            out["log"].append({"on": struck, "month": key, "previous_shadow": prev.get("shadow"),
-                               "reason": "the record's month changed (re-strike)"})
-        row["recorded_on"] = prev.get("recorded_on", struck) if prev else struck
+        row = settle(key, row, (old.get("months") or {}).get(key), out["log"], struck)
         out["months"][key] = row
-        w_prev = w
+        w_prev = row["weight"]
     tot = lambda f: math.prod(1 + r[f] for r in out["months"].values()) - 1  # noqa: E731
     out["totals"] = {"strategy": round(tot("strategy"), 6), "shadow": round(tot("shadow"), 6),
                      "benchmark": round(tot("benchmark"), 6)}

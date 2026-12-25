@@ -13,7 +13,7 @@ from src.core.market_time import ny_now
 
 from src.ui import page_kit as kit
 from src.ui import watchlist_store
-from src.ui.components import gap_count, render_data_quality_footer
+from src.ui.components import page_footer
 from src.ui.screener_table import render_screener_table
 
 
@@ -40,7 +40,7 @@ def render_watchlist_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame | None 
     count = f"{len(matched)} stock{'s' if len(matched) != 1 else ''}" if user_symbols else "Saved in this browser"
     actions = kit.page_head("Watchlist", count, actions=True)
     if not matched.empty:
-        actions.download_button("Export CSV", matched.to_csv(index=False).encode(),
+        actions.download_button("Export CSV", matched.rename(columns={"Industry": "Sector"}).to_csv(index=False).encode(),
                                 f"watchlist_momentum_{ny_now():%Y%m%d}.csv", "text/csv",
                                 key="dl_wl_csv", icon=":material/download:")
 
@@ -70,6 +70,7 @@ def render_watchlist_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame | None 
     if not user_symbols:
         kit.empty("Nothing saved yet.",
                   "Type symbols above and save, or open any stock and press \"Add to watchlist\".")
+        page_footer(rank_df)
         return
 
     missing = set(user_symbols) - set(rank_df["Symbol"])
@@ -85,8 +86,4 @@ def render_watchlist_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame | None 
         with kit.card("Your stocks", "wl_list"):
             render_screener_table(matched, adj_close, "Core")
 
-    render_data_quality_footer(
-        total_stocks=len(rank_df),
-        gap_count=gap_count(rank_df),
-        short_count=int((rank_df.get("Short History", pd.Series()) == "Yes").sum()),
-    )
+    page_footer(rank_df)

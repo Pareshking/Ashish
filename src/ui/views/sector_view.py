@@ -20,10 +20,10 @@ from src.engine.pipeline import price_fingerprint
 from src.engine.sector_breadth import EMA_SPANS, sector_leadership
 from src.loaders import benchmark_store
 from src.engine import size_leadership as sl
-from src.loaders.index_levels import fetch_index_levels, nse_benchmarks
+from src.loaders.index_levels import fetch_total_levels, nse_benchmarks
 from src.ui.views.market_questions_view import render_leaders_section, size_closes
 from src.ui.charts import render_leadership_map
-from src.ui.components import gap_count, render_data_quality_footer, to_bool_mask
+from src.ui.components import page_footer, passes_filters, to_bool_mask
 from src.ui.screener_table import render_screener_table
 
 RANK_BY = {
@@ -32,20 +32,13 @@ RANK_BY = {
     "Share passing": "Pass %",
     "Top-50 count": "Top 50",
 }
-# A group of one is a stock, not an industry trend.
+# A group of one is a stock, not a sector trend.
 MIN_STOCKS = 2
-# Labels on the leadership map; the tooltip keeps NSE's full name.
+# Labels on the leadership map; the tooltip keeps the full GICS name.
 SHORT_NAMES = {
-    "Automobile and Auto Components": "Auto",
-    "Fast Moving Consumer Goods": "FMCG",
     "Information Technology": "IT",
-    "Media Entertainment & Publication": "Media",
-    "Oil Gas & Consumable Fuels": "Oil & Gas",
-    "Metals & Mining": "Metals",
-    "Consumer Durables": "Cons. Durables",
-    "Consumer Services": "Cons. Services",
-    "Financial Services": "Financials",
-    "Telecommunication": "Telecom",
+    "Consumer Discretionary": "Cons. Discretionary",
+    "Communication Services": "Communication",
 }
 
 
@@ -73,13 +66,6 @@ def render_leadership_section(rank_df: pd.DataFrame, adj_close: pd.DataFrame, co
     # tabs (owner, 13 Oct): one row for the EMA, one for the period.
     span = int(st.session_state.get("sec_lead_span") or 200)
     months = LEAD_PERIODS.get(st.session_state.get("sec_lead_period") or "1M", 1)
-    # "On this page", as the other long pages have (design audit, 9 Nov 2026).
-    kit.page_nav([
-        ("s-sec_lead", "Sector leadership map"),
-        ("s-sec_board", "Industry leaderboard"),
-        ("s-sec_stocks", "Stocks in an industry"),
-    ])
-
     with kit.card("Sector leadership map", "sec_lead", f"hollow dot {_ago(months)} · filled dot today"):
         kit.caption(f"Right: beat the S&P 500 over the {'month' if months == 1 else f'{months} months'}. "
                     "Up: more of its stocks above the EMA. The leader is blue, the laggard rust, the rest grey; tap one to pick it out.")
@@ -122,8 +108,8 @@ def render_leadership_section(rank_df: pd.DataFrame, adj_close: pd.DataFrame, co
         # Two statistics on one page, each named (pre-launch audit F4): this
         # map's mean over its own dates, the board's median over 3 months.
         kit.caption(f"Here a sector's return is the equal-weighted mean of its stocks' price "
-                    f"returns from {then:%-d %b} to {now:%-d %b}, not an S&P sector index; the board "
-                    "above ranks by the median 3-month return. The share counts stocks with a "
+                    f"returns from {then:%-d %b} to {now:%-d %b}, dividends reinvested, not an S&P sector "
+                    "index; the board above shows medians. The share counts stocks with a "
                     "close and an EMA that day.")
 
 
@@ -146,11 +132,6 @@ def _reading(dx: float, dy: float) -> str:
     return "it did worse against the index and fewer of its stocks are in an uptrend: weak and weakening."
 
 
-def _leaders_txt(leaders, n: int, sep: str = ", ") -> str:
-    """'NAZARA +35.4%, SUNTV +20.1%' from the engine's (symbol, return) pairs."""
-    return sep.join(f"{html.escape(sym)} {_signed_pct(ret)[1]}" for sym, ret in (leaders or [])[:n])
-
-
 def leadership_explainer(r: pd.Series, name: str, span: int) -> str:
     """The method behind one sector's two dots, with its own numbers."""
     then, now = pd.Timestamp(r["Then"]), pd.Timestamp(r["Now"])
@@ -166,7 +147,7 @@ def leadership_explainer(r: pd.Series, name: str, span: int) -> str:
         f"{html.escape(sym)} {_fmt.pct(rv * 100, fraction=False)}, which adds {_fmt.signed(rv * 100 / n, 2)} points to the sector's {_fmt.pct(ret, fraction=False)}"
         for sym, rv in (r.get("Leaders") or [])[:2])
     return f"""**Across: did the sector beat the S&P 500 over the {period}?**  
-Each of the {n} {html.escape(name)} stocks' price change from the {then:%-d %b} close to the {now:%-d %b} close, averaged with equal weight: **{_fmt.pct(ret, fraction=False)}**. The S&P 500 over the same closes: **{_fmt.pct(bench, fraction=False)}**. The difference, {_fmt.signed(ret, 2)} − ({_fmt.signed(bench, 2)}) = **{_fmt.signed(x1, 2)}%**, places the filled dot {side} the 0 line. The hollow dot is the same sum for the {period} before: {_fmt.pct(x0, fraction=False)}.
+Each of the {n} {html.escape(name)} stocks' price change from the {then:%-d %b} close to the {now:%-d %b} close, averaged with equal weight: **{_fmt.pct(ret, fraction=False)}**. The S&P 500 over the same closes: **{_fmt.pct(bench, fraction=False)}**. The difference, {_fmt.signed(ret, 2)} − ({_fmt.signed(bench, 2)}) = **{_fmt.signed(x1, 2)} pts**, places the filled dot {side} the 0 line. The hollow dot is the same sum for the {period} before: {_fmt.pts(x0, fraction=False)}.
 
 **Up: how many of its stocks are in an uptrend?**  
 A stock counts when its close is above its own {span}-day EMA (exponential average of its closes). Today {int(r['above_now'])} of {int(r['obs_now'])} = **{y1:.0f}%**; {_ago(m)} {int(r['above_then'])} of {int(r['obs_then'])} = {y0:.0f}%. Only stocks with a close and an EMA that day are counted; an EMA needs {int(span * 0.8)} sessions of prices, so a recent listing can be missing.
@@ -200,7 +181,7 @@ def _tone(v) -> str:
 
 
 def industry_board(rank_df: pd.DataFrame, col: str = "Industry") -> tuple[pd.DataFrame, list[str]]:
-    """One row per industry, and the names left out for having one stock.
+    """One row per sector, and the names left out for having one stock.
 
     3M / 6M are medians, so one runaway stock cannot carry its group. "Above
     50 EMA" and "Near 52W high" are the Screener's own flags, the same ones
@@ -212,6 +193,7 @@ def industry_board(rank_df: pd.DataFrame, col: str = "Industry") -> tuple[pd.Dat
         _grp=rank_df[col].replace("", np.nan),
         _ema=to_bool_mask(rank_df.get("Above 50 EMA", pd.Series(False, index=rank_df.index))).to_numpy(),
         _near=to_bool_mask(rank_df.get("Near 52W High", pd.Series(False, index=rank_df.index))).to_numpy(),
+        _pass=passes_filters(rank_df).to_numpy(),
         _rank=pd.to_numeric(rank_df.get("Rank"), errors="coerce"),
     ).dropna(subset=["_grp"])
     rows, singles = [], []
@@ -227,8 +209,8 @@ def industry_board(rank_df: pd.DataFrame, col: str = "Industry") -> tuple[pd.Dat
             "6M Return": pd.to_numeric(g.get("6M Return"), errors="coerce").median(),
             "EMA %": float(g["_ema"].mean()),
             "Near %": float(g["_near"].mean()),
-            "Pass": int((g["_ema"] & g["_near"]).sum()),
-            "Pass %": float((g["_ema"] & g["_near"]).mean()),
+            "Pass": int(g["_pass"].sum()),
+            "Pass %": float(g["_pass"].mean()),
             "Top 50": int((g["_rank"] <= 50).sum()),
             "Best": g["_rank"].min(),
             "Leaders": lead[:3],
@@ -261,30 +243,23 @@ def board_html(board: pd.DataFrame) -> str:
             f'<span class="ib-num ib-d" role="cell">{r["Top 50"]}</span>'
             f'<span class="ib-leads ib-d" role="cell">{leads}</span></div>'
         )
-    head = ('<div class="ib-row ib-head" role="row"><span role="columnheader">#</span><span role="columnheader">Industry</span>'
+    head = ('<div class="ib-row ib-head" role="row"><span role="columnheader">#</span><span role="columnheader">Sector</span>'
             '<span role="columnheader" class="ib-num ib-d">Stocks</span><span role="columnheader" class="ib-3m">3M (median)</span>'
             '<span role="columnheader" class="ib-num ib-d">6M</span><span role="columnheader" class="ib-num ib-d" title="Share above their 50-day EMA">Above 50D EMA</span>'
             '<span role="columnheader" class="ib-num ib-d" title="Share within 20% of their 52-week high">Near 52W high</span><span role="columnheader" class="ib-num ib-d">Pass both</span>'
             '<span role="columnheader" class="ib-num ib-d">Top 50</span><span role="columnheader" class="ib-d">Leaders</span></div>')
-    return f'<div class="ib" role="table" aria-label="Industry leaderboard">{head}{"".join(rows)}</div>'
+    return f'<div class="ib" role="table" aria-label="Sector leaderboard">{head}{"".join(rows)}</div>'
 
 
 def render_sector_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
                        history_prices: pd.DataFrame | None = None,
                        benchmark_close: pd.Series | None = None) -> None:
     """"What is leading?" first (owner, 7 Nov: tipsheet's question pages as the
-    model): size, industries by six months and one month, month by month
+    model): size, sectors by six months and one month, month by month
     against the S&P 500, what would change it. Then the leaderboard, the
-    stocks of one industry and the leadership map."""
-    has_tv = [c for c in ("TV_Industry", "TV_Sector") if c in rank_df.columns]
-    tax = {"GICS sector": "Industry"}
-    if "TV_Industry" in has_tv:
-        tax["TradingView industry"] = "TV_Industry"
-    if "TV_Sector" in has_tv:
-        tax["TradingView sector"] = "TV_Sector"
-
+    stocks of one sector and the leadership map."""
     by = st.session_state.get("sector_rank_by") or "3M median"
-    col = tax.get(st.session_state.get("sector_tax_choice") or "GICS sector", "Industry")
+    col = "Industry"   # the ranking's column for the GICS sector
     board, singles = industry_board(rank_df, col)
     if not board.empty:
         board = board.sort_values([RANK_BY[by], "3M Return"], ascending=False,
@@ -293,49 +268,50 @@ def render_sector_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
     actions = kit.page_head(
         "Sectors",
         # The board keeps any group of two or more stocks; "What is leading?" needs
-        # five (audit, 8 Nov 2026: "20 industries" here, "0 of 19" there).
-        f"{len(board)} {'industries' if col == 'Industry' else 'groups'} of two or more stocks · ranked by {by}",
+        # five (audit, 8 Nov 2026: 20 groups here, "0 of 19" there).
+        f"{len(board)} GICS sectors of two or more stocks · ranked by {by}",
         actions=True,
     )
     with actions:
         st.segmented_control("Rank by", list(RANK_BY), default="3M median", required=True,
                              key="sector_rank_by", label_visibility="collapsed")
-        if len(tax) > 1:
-            st.selectbox("Classification", list(tax), key="sector_tax_choice",
-                         label_visibility="collapsed", width=190)
 
     if board.empty:
-        kit.empty("No industry has two or more ranked stocks", "to compare.")
+        kit.empty("No sector has two or more ranked stocks", "to compare.")
+        page_footer(rank_df)
         return
+
+    # "On this page", as the other long pages have (design audit, 9 Nov 2026).
+    kit.page_nav([
+        ("s-sec_board", "Sector leaderboard"),
+        ("s-sec_stocks", "Stocks in a sector"),
+        ("s-sec_lead", "Sector leadership map"),
+    ])
 
     # What is leading, in full; the four tiles that sat here repeated the
     # leaderboard below and this section.
-    levels, nbench = fetch_index_levels(), nse_benchmarks()
+    levels, nbench = fetch_total_levels(), nse_benchmarks()
     size_ok = False
     if levels is not None and nbench is not None and "sp500" in nbench:
         size_ok, _ = sl.cross_check(levels, nbench["sp1500"])
-    nifty500 = (benchmark_close if benchmark_close is not None and len(benchmark_close)
+    sp500 = (benchmark_close if benchmark_close is not None and len(benchmark_close)
                 else _series_of(nbench, "bench_tr"))
     render_leaders_section(rank_df, history_prices if history_prices is not None else adj_close,
-                           nifty500, size_closes(levels, size_ok))
+                           sp500, size_closes(levels, size_ok))
 
     # One ranking and one map on this page (owner's decision 5, 7 Nov): the
-    # industry bubble map repeated the board below it and is gone.
-    with kit.card("Industry leaderboard", "sec_board"):
+    # sector bubble map repeated the board below it and is gone.
+    with kit.card("Sector leaderboard", "sec_board"):
         st.html(board_html(board))
         if singles:
             kit.caption(f"Not shown (one stock each): {', '.join(singles)}.")
 
-    with kit.card("Stocks in an industry", "sec_stocks"):
-        pick = st.selectbox("Industry", board["Industry"].tolist(), key="sector_pick",
+    with kit.card("Stocks in a sector", "sec_stocks"):
+        pick = st.selectbox("Sector", board["Industry"].tolist(), key="sector_pick",
                             label_visibility="collapsed")
         members = rank_df[rank_df[col] == pick].sort_values("Rank")
         render_screener_table(members, adj_close, "Core")
 
     render_leadership_section(rank_df, adj_close, col)
 
-    render_data_quality_footer(
-        total_stocks=len(rank_df),
-        gap_count=gap_count(rank_df),
-        short_count=int((rank_df.get("Short History", pd.Series()) == "Yes").sum()),
-    )
+    page_footer(rank_df)

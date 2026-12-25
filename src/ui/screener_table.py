@@ -3,7 +3,7 @@
 One HTML table serves the desktop and the phone. It lives in an st.iframe so
 it can sort by column and keep its header and first two columns pinned; below
 640px its own CSS turns it into the compact phone list (rank, stock and its
-industry, a 60-session line, price and 3M), because Streamlit cannot tell
+sector, a 60-session line, price and 3M), because Streamlit cannot tell
 Python how wide the screen is.
 
 Every row of the view is in the table -- sorting a page of 25 would sort the
@@ -11,8 +11,8 @@ wrong 25 -- and the frame is tall enough to show about 25 rows at once; the
 rest scroll inside it.
 
 Three column sets are drawn from one registry: Executive, Core and Full Quant.
-The phone list shows the industry under the symbol; on a desktop the Index and
-Industry columns carry it.
+The phone list shows the sector under the symbol; on a desktop the Index and
+Sector columns carry it.
 
 Colour follows one rule: a figure whose SIGN is the signal (a return, a
 Sharpe, the distance from the 50 EMA, a rank change) is green above zero and
@@ -37,11 +37,8 @@ from src.ui.system_param import suffix as system_suffix
 from src.ui.theme import _spark_window_key, is_tick_true
 from src.ui import formats as _fmt
 
-# Readable names for the index tags the ranking stores.
-INDEX_NAMES = {
-    "N50": "S&P 500", "NN50": "Next 50", "MID150": "S&P 400",
-    "SMALL250": "S&P 600", "MICRO250": "Microcap 250",
-}
+# Readable names for the index tags the ranking stores (config.SHORT_FORMS).
+INDEX_NAMES = {"SP500": "S&P 500", "SP400": "S&P 400", "SP600": "S&P 600"}
 
 # (key, header, sort type). One registry; Executive, Core and Quant are column
 # sets drawn from it, so a column looks and sorts the same in every view. The
@@ -58,7 +55,7 @@ _ALL = {
     # list the book buys from: top 20, kept while in the top 40) and the
     # composite score the ranking is sorted by.
     "qrank": ("Qualified #", "num"), "score": ("Score", "num"),
-    "idx": ("Index", "text"), "ind": ("Industry", "text"),
+    "idx": ("Index", "text"), "ind": ("Sector", "text"),
     "mcap": ("MCAP ($B)", "num"),
     "hi": ("From 52W high", "num"), "ath": ("% ATH", "num"), "ema": ("vs 50D EMA", "num"),
     "vol": ("Volume", "text"),
@@ -103,8 +100,8 @@ _RISK_KEYS = ("stop", "chand")
 # an em dash on every row; they are dropped with their headers.
 _ATR_COLUMNS = ("ATR", "ATR %", "Stop Loss", "Chand Exit")
 
-ROW_PX = 36   # Ledger density (owner, 7 Nov); the phone list keeps 44 for touch
-PHONE_ROW_PX = 36   # Ledger density (owner, 7 Nov); the phone list keeps 44 for touch
+ROW_PX = 36   # Ledger density (owner, 7 Nov)
+PHONE_ROW_PX = 36   # the same on the phone list; the whole row is the target
 VISIBLE_ROWS = 25
 
 
@@ -200,7 +197,7 @@ def _signed(v: float, digits: int = 1, plus: bool = True) -> str:
 
 
 def _price_html(v: float | None) -> str:
-    """The price with paise, and beside it the price rounded to the rupee for
+    """The price with cents, and beside it the price rounded to the dollar for
     the phone's compact list (rounded, not cut: $2,373.50 reads $2,374)."""
     if v is None:
         return "—"
@@ -241,7 +238,7 @@ def _row_html(row: dict, cols: list, paths: dict, highlight: str = "") -> str:
     # Sector and index first, company last: the symbol already names the
     # stock, and the name is the part that can be cut off when it is long.
     # The phone list's only line under the symbol, cut to ~130px: the
-    # industry alone fits, where "industry · index · company" was cut in the
+    # sector alone fits, where "sector · index · company" was cut in the
     # middle of the index name. The company name is the link's tooltip.
     sub = ind if ind and ind != "nan" else ""
     rank = _num(row.get("Rank"))
@@ -255,8 +252,10 @@ def _row_html(row: dict, cols: list, paths: dict, highlight: str = "") -> str:
     cut_note = ("" if qr is None else
                 " title=\"The book buys from the top 20 qualified\"" if qr == BUY_CUT else
                 " title=\"The book keeps a holding while it is in the top 40 qualified\"" if qr == KEEP_CUT else "")
+    if qr is None and is_tick_true(row.get("Deal Pinned")):
+        cut_note = ' title="An agreed takeover holds its price, so the strategy does not buy or keep it"'
     cells["qrank"] = (f'<td class="n" data-v="{"" if qr is None else qr}"{cut_note}>'
-                      f'{"—" if qr is None else int(qr)}</td>')
+                      f'{("Deal" if is_tick_true(row.get("Deal Pinned")) else "—") if qr is None else int(qr)}</td>')
     sc = _num(row.get("Score"))
     cells["score"] = (f'<td class="n" data-v="{"" if sc is None else sc}">'
                       f'{"—" if sc is None else f"{sc:.2f}"}</td>')
@@ -272,7 +271,7 @@ def _row_html(row: dict, cols: list, paths: dict, highlight: str = "") -> str:
     r3_cls = "" if r3 is None else ("pos" if r3 > 0 else "neg" if r3 < 0 else "")
     cells["price"] = (
         f'<td class="n c-price" data-v="{cmp_v if cmp_v is not None else ""}">'
-        # Paise on a desktop (audit F66); the phone's compact list hides them,
+        # Cents on a desktop (audit F66); the phone's compact list hides them,
         # where the extra three characters pushed the trend line off.
         f'{_price_html(cmp_v)}'
         f'<span class="m-only {r3_cls}">{r3_txt} 3M</span></td>'
@@ -329,6 +328,7 @@ def _row_html(row: dict, cols: list, paths: dict, highlight: str = "") -> str:
     cells["hz"] = (f'<td class="n{" muted" if hz is None else "" if hz >= n_w else " neg"}" '
                    f'data-v="{"" if hz is None else hz}">{"—" if hz is None else f"{int(hz)}/{n_w}"}</td>')
     tag = str(row.get("Indices") or "").split(",")[0].strip()
+    tag = INDEX_NAMES.get(tag, tag)
     idx_html = (f'<span class="tag">{_esc(tag)}</span>' if tag
                 else '<span class="muted">—</span>')
     cells["idx"] = f'<td data-v="{_esc(tag)}">{idx_html}</td>'
@@ -464,11 +464,14 @@ _JS = """
     e.classList.toggle('on',more);if(n)n.classList.toggle('on',more&&w.scrollLeft<4);}
   w.addEventListener('scroll',upd,{passive:true});window.addEventListener('resize',upd);upd();})();
 function openStock(sym){
-  const search='?stock='+encodeURIComponent(sym)+SYS;
+  // The Screener's own address, as the row's link has it (system_param.
+  // stock_href): "?stock=" alone reopened the current page first, and the
+  // redirect from there trapped the Back button.
+  const url='screener?stock='+encodeURIComponent(sym)+SYS;
   try{const host=window.parent;const s=host.document.createElement('script');
-      s.textContent='window.location.search='+JSON.stringify(search)+';';
+      s.textContent='window.location.assign('+JSON.stringify(url)+');';
       host.document.body.appendChild(s);s.remove();}
-  catch(e){window.open(search,'_blank');}
+  catch(e){window.open(url,'_blank');}
 }
 document.addEventListener('click',function(ev){
   const tr=ev.target.closest?ev.target.closest('tr[data-stock]'):null;
@@ -558,7 +561,7 @@ def table_html(view: pd.DataFrame, prices_df: pd.DataFrame | None, density: str,
                 if k == "spark" else f"<span>{_esc(label)}</span>")
         # A first click sorts a figure largest first (audit F72: returns opened
         # worst first); a rank, where 1 is best, still opens ascending.
-        first = ' data-first="asc"' if (t != "num" or k == "rank") else ' data-first="desc"'
+        first = ' data-first="asc"' if (t != "num" or k in ("rank", "qrank")) else ' data-first="desc"'
         head_cells.append(f'<th class="{cls.strip()}" data-type="{t or ""}"{first}{dir_attr}>{text}{arrow}</th>')
     head = "".join(head_cells)
     parts = [

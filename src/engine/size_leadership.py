@@ -1,8 +1,8 @@
 """Which size of company is leading: S&P 500 (large), S&P 400 (mid) and S&P 600
 (small) against the S&P 1500 over one, three and six months.
 
-Price returns of the three price indices (Yahoo ^GSPC, ^SP400, ^SP600) against
-the S&P 1500 ETF's price (SPTM, no dividends), so all four are on the same basis.
+Returns with dividends, from the funds SPY, IJH and IJR against SPTM, the S&P 1500
+fund (owner, 25 Dec 2026; price indices before), so all four are on one basis.
 Every window starts on the same session for every index (the ranking's own
 calendar rule, `calendar_start_positions`).
 
@@ -56,7 +56,7 @@ def cross_check(levels: pd.DataFrame, benchmark: pd.Series) -> tuple[bool, str]:
 
 
 def size_leadership(levels: pd.DataFrame, bench_1500: pd.Series) -> SizeLeadership | None:
-    """``bench_1500``: the S&P 1500 ETF's price, not its total return."""
+    """``bench_1500``: the S&P 1500 fund on the same basis as ``levels`` (both with dividends)."""
     wide = closes(levels)
     keys = [k for k, _ in INDICES if k in wide]
     if len(keys) != len(INDICES):

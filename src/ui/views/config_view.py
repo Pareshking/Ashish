@@ -24,7 +24,7 @@ from src.core.config import (
     INDICES_LOCAL,
     INDICES_URLS,
     MCAPS_FILE,
-    TV_CLASSIFICATION_FILE,
+    UNIVERSE_FILE,
 )
 from src.engine.corporate_actions import load_events
 from src.engine.extra_universe import SYSTEM_750, SYSTEM_NAMES
@@ -36,7 +36,7 @@ from src.engine.momentum import MIN_OBSERVATIONS
 
 # Sync and Purge clear st.cache_data for the WHOLE PROCESS, not the clicking
 # reader: every other visitor's next rerun then pays the cold engine build
-# (~30 s), and Sync also re-downloads every index file from niftyindices.com.
+# (~30 s).
 # The app is public, so one reader clicking repeatedly would do that to
 # everyone. One clear per window, shared across sessions; module state is
 # process-wide in Streamlit.
@@ -446,11 +446,11 @@ def _section_data_health(rank_df: pd.DataFrame) -> None:
     # a cold-start probe (owner, 7 Nov). It is gone from the table, the status
     # says what an absent file means, and server paths are not shown.
     # (dataset, file, what it means when the file is absent). Market caps are a
-    # server cache, rebuilt from the repo's nse_market_caps.csv; the industry
+    # server cache, rebuilt from the repo's market_caps.csv; the sector
     # file ships with the repo, so its absence is a real fault.
     cache_data = [
         ("Market Caps", MCAPS_FILE, "Not cached; rebuilt when needed"),
-        ("Industry list", TV_CLASSIFICATION_FILE, "Missing"),
+        ("Sector list", UNIVERSE_FILE, "Missing"),
     ]
     cache_rows = []
     for label, path, absent in cache_data:

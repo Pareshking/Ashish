@@ -11,7 +11,7 @@ when the pointer is away). Panes stack, share one time axis and one crosshair.
 A pane is a dict:
     {"height": 260,
      "series": [{"name": "Strategy", "type": "line", "color": "var(--c-ink)",
-                 "fmt": "rupee", "data": [("2026-01-31", 2_000_000.0), ...]}],
+                 "fmt": "usd", "data": [("2026-01-31", 2_000_000.0), ...]}],
      "levels": [{"value": 60, "color": "var(--c-up)", "title": "60%"}]}
 Series types: line, area, histogram, baseline (fills above/below zero), candlestick
 (rows of (t, o, h, l, c); "up"/"down" colours; the legend reads the close).
@@ -19,7 +19,7 @@ A histogram with "volume": True sits on its own hidden scale in the bottom fifth
 the pane; an optional "colors" list colours each bar.
 fmt: pct (value is already in percent, signed), share (percent, unsigned, whole),
 share1 (percent, unsigned, one decimal), price ($, two decimals: a share price),
-num, int, rupee. A series may set "range": [lo, hi] to pin the value axis.
+num, int, usd (whole dollars), price (cents). A series may set "range": [lo, hi] to pin the value axis.
 A series may set "abs": True to show magnitudes in the legend (new lows are
 drawn below zero but read as positive counts).
 """
@@ -110,13 +110,13 @@ def _value(v: float, fmt: str | None) -> str:
         return _fmt.pct(v, signed_=False, digits=0, fraction=False)
     if fmt == "share1":
         return _fmt.pct(v, signed_=False, fraction=False)
-    if fmt == "rupee":
+    if fmt == "usd":
         return _fmt.inr(v)
     if fmt == "price":
         return _fmt.inr(v, 2)
     if fmt == "int":
         r = round(v)
-        return (_fmt.MINUS if r < 0 else "") + _fmt.indian_group(abs(r))
+        return f"{_fmt.MINUS if r < 0 else ''}{abs(r):,}"
     return _fmt.signed(v, 2, plus=False)
 
 
@@ -196,7 +196,7 @@ const fmts={
   pct:v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(1)+'%',
   num:v=>(v<0?'−':'')+Math.abs(v).toFixed(2),
   int:v=>(Math.round(v)<0?'−':'')+Math.abs(Math.round(v)).toLocaleString('en-US'),
-  rupee:v=>(Math.round(v)<0?'−':'')+'$'+Math.abs(Math.round(v)).toLocaleString('en-US'),
+  usd:v=>(Math.round(v)<0?'−':'')+'$'+Math.abs(Math.round(v)).toLocaleString('en-US'),
   price:v=>(v<0?'−':'')+'$'+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),
   share:v=>v.toFixed(0)+'%',
   share1:v=>v.toFixed(1)+'%',
@@ -223,6 +223,15 @@ function tick(t,type){
   if(type===1)return MON[d.getMonth()];
   if(type===2)return SPAN_DAYS<75?d.getDate()+' '+MON[d.getMonth()]:'';
   return null;
+}
+// The panes are kept together by bar number, so every pane must hold the same
+// days: one that starts later gets empty bars for the days it lacks. Without
+// them the index over the 200D EMA share was drawn ten months out of step.
+const DAYS=SPEC.length>1?Array.from(new Set(SPEC.flatMap(p=>p.series.flatMap(s=>s.data.map(d=>d.time))))).sort():null;
+function padded(rows){
+  if(!DAYS)return rows;
+  const have=new Map(rows.map(r=>[r.time,r]));
+  return DAYS.map(t=>have.get(t)||{time:t});
 }
 const charts=[], legends=[], seriesByPane=[], plots=[], dots=[];
 let syncing=false;
@@ -281,7 +290,7 @@ SPEC.forEach((p,pi)=>{
       ser=chart.addSeries(LightweightCharts.LineSeries,Object.assign({color:c,lineWidth:lw,priceFormat:pf,priceLineVisible:false,lastValueVisible:false},mk));
     }
     if(s.range){ser.applyOptions({autoscaleInfoProvider:()=>({priceRange:{minValue:s.range[0],maxValue:s.range[1]}})});}
-    ser.setData(s.data.map(d=>d.open!==undefined?{time:d.time,open:d.open,high:d.high,low:d.low,close:d.close}:(d.color?{time:d.time,value:d.value,color:d.color}:{time:d.time,value:d.value})));
+    ser.setData(padded(s.data.map(d=>d.open!==undefined?{time:d.time,open:d.open,high:d.high,low:d.low,close:d.close}:(d.color?{time:d.time,value:d.value,color:d.color}:{time:d.time,value:d.value}))));
     ss.push(ser);
     // the latest point marked with a small dot in the line's colour
     if(marked(s)&&s.data.length){
@@ -306,7 +315,14 @@ function placeDots(){
     });
   });
 }
-function later(){requestAnimationFrame(()=>requestAnimationFrame(placeDots));}
+// One price-scale width for every pane, or the same day sits at a different
+// place in each ("700.00" is wider than "80%").
+function sameScale(){
+  if(charts.length<2)return;
+  const w=Math.max(...charts.map(c=>c.priceScale('right').width()));
+  charts.forEach(c=>{if(c.priceScale('right').width()<w)c.priceScale('right').applyOptions({minimumWidth:w});});
+}
+function later(){requestAnimationFrame(()=>{sameScale();requestAnimationFrame(placeDots);});}
 function keyOf(t){return typeof t==='string'?t:t.year+'-'+String(t.month).padStart(2,'0')+'-'+String(t.day).padStart(2,'0');}
 function dateText(t){
   const d=asDate(t);

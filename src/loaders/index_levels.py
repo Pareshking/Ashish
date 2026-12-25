@@ -16,8 +16,11 @@ from src.core.logger import logger
 from src.loaders import benchmark_store
 
 COLUMNS = {"^GSPC": "sp500", "^SP400": "sp400", "^SP600": "sp600", "SPTM": "sp1500", "SPTM_TR": "sp1500_total",
-           "SPY_TR": "bench_tr"}
+           "SPY_TR": "bench_tr", "IJH_TR": "sp400_total", "IJR_TR": "sp600_total"}
 SIZE_KEYS = ("sp500", "sp400", "sp600")
+# The same three with dividends: the funds SPY, IJH and IJR (owner, 25 Dec 2026:
+# every size comparison and trend vote carries dividends, as the book does).
+TOTAL_KEYS = {"bench_tr": "sp500", "sp400_total": "sp400", "sp600_total": "sp600"}
 
 
 def benchmarks() -> pd.DataFrame | None:
@@ -40,6 +43,16 @@ def fetch_index_levels() -> pd.DataFrame | None:
         return None
     keys = [k for k in SIZE_KEYS if k in b]
     long = b[keys].reset_index().melt(id_vars="Date", var_name="index", value_name="close")
+    return long.rename(columns={"Date": "date"}).dropna()
+
+
+def fetch_total_levels() -> pd.DataFrame | None:
+    """The three sizes with dividends, under the same keys as the price indices."""
+    b = benchmarks()
+    if b is None or not set(TOTAL_KEYS) <= set(b.columns):
+        return None
+    wide = b[list(TOTAL_KEYS)].rename(columns=TOTAL_KEYS)
+    long = wide.reset_index().melt(id_vars="Date", var_name="index", value_name="close")
     return long.rename(columns={"Date": "date"}).dropna()
 
 

@@ -68,7 +68,7 @@ def replay(as_of_cut: str | None = None):
         high_pct=cfg["high_pct"], weight_method=cfg["weight_method"],
         config_weights=cfg["config_weights"], cost_bps=cfg["cost_bps"], buffer_n=cfg["buffer_n"],
         members_only_scoring_from=cfg.get("members_only_scoring_from"),
-        ema_warmup_from=cfg.get("ema_warmup_from"), hold_cap=cfg.get("hold_cap"),
+        ema_warmup_from=cfg.get("ema_warmup_from"), pinned_from=cfg.get("pinned_from"), hold_cap=cfg.get("hold_cap"),
         hold_cap_from=cfg.get("hold_cap_from"), buy_size=cfg.get("buy_size"),
         weight_reset_months=tuple(cfg.get("weight_reset_months") or ()) or None,
         stock_cap=cfg["stock_cap"], sector_cap=cfg["sector_cap"],
@@ -134,6 +134,7 @@ def main(argv=None) -> int:
             "on": struck, "months": added, "note": args.note,
             "previous_values": {k: before[k]["strategy"] for k in added if k in before}})
     ledger["price_basis"] = TRACK_RECORD_CONFIG["prices"]
+    ledger["benchmark"] = TRACK_RECORD_CONFIG["benchmark"]
     print(f"→ as of {as_of:%Y-%m-%d}: {len(before)} months on file, {len(added)} added, {len(skipped)} kept")
     for key in added:
         e = ledger["months"][key]

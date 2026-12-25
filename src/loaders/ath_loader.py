@@ -1,10 +1,12 @@
 """All-time highs, from ``data/all_time_highs.csv`` (scripts/build_ath.py).
 
-The price store starts in 2008; a stock's all-time high can be older (banks in
-2007, technology in 2000). The file is built once from Yahoo's full history of
-split-adjusted daily highs; nightly, the store's highs replace every one it
-covers and only those from before it are carried, restated for splits, so it is a true all-time high for every member Yahoo has
-full history for. Columns: Symbol, ATH, ATHDate, AsOf.
+An all-time high is the highest split-adjusted daily close (owner, 25 Dec 2026),
+not the highest intraday price. The price store starts in 2008; a stock's
+all-time high can be older (banks in 2007, technology in 2000), so Yahoo is asked
+once for the highest close from before it; nightly, the store's highs replace every one it
+covers and only those from before it are carried, restated for splits, so it is
+a true all-time high for every member Yahoo has full history for. Columns:
+Symbol, ATH, ATHDate, AsOf, Corrected and PreStore (see the script).
 """
 
 from __future__ import annotations

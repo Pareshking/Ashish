@@ -7,9 +7,9 @@ the same session as the ranking. A member Nasdaq leaves blank (Brown-Forman B,
 10 Nov 2026) is asked of Yahoo (``fast_info``: shares outstanding).
 
 When Nasdaq does not answer (it timed out on every nightly run from 17 to
-24 Dec 2026; see src/loaders/nasdaq.py), the last share counts are carried forward, multiplied by any split since,
-and valued at the latest close; only members with no earlier count are asked of
-Yahoo. Yahoo does not stand in for the whole list: on 24 Dec 2026 it was more
+24 Dec 2026; see src/loaders/nasdaq.py), or leaves out a member it had, the last
+share counts are carried forward, multiplied by any split since, and valued at
+the latest close; only members with no earlier count are asked of Yahoo. Yahoo does not stand in for the whole list: on 24 Dec 2026 it was more
 than 10% away from Nasdaq on 27 of 1,402 members, mostly dual-class companies
 (TKO, CVNA) where it counts one class.
 
@@ -93,22 +93,30 @@ def main() -> int:
     down = not shares.notna().any()
     src = pd.Series("nasdaq", index=syms).where(shares.notna(), "")
     dated = asof.where(shares.notna())
-    if down and os.path.exists(OUT):
-        old = carried_shares(pd.read_csv(OUT), ps.read_actions()).reindex(syms)
-        shares, dated = old["Shares"], old["SharesAsOf"]
-        src = src.mask(shares.notna(), "carried")
+    prior = pd.read_csv(OUT) if os.path.exists(OUT) else pd.DataFrame(columns=["Symbol", "Shares", "AsOf", "Source"])
+    old = carried_shares(prior, ps.read_actions()).reindex(syms)
+
+    def carry(which: pd.Series) -> None:
+        which = which & shares.isna() & old["Shares"].notna()
+        shares[which], dated[which], src[which] = old["Shares"][which], old["SharesAsOf"][which], "carried"
+
+    # A member Nasdaq had and now leaves out keeps its last count too: Yahoo's is
+    # for those Nasdaq never had, refreshed while Nasdaq answers.
+    never = pd.Series(syms, index=syms).map(prior.set_index("Symbol")["Source"]) == "yahoo"
+    carry(~never | down)
     missing = shares[shares.isna()].index.tolist()
     if missing:
         y = yahoo_shares(missing)
         shares.loc[y.index] = y
         src.loc[y.index] = "yahoo"
         dated.loc[y.index] = asof.loc[y.index]
+        carry(shares.isna())           # Yahoo silent too: the last count, not a blank
     df = pd.DataFrame({"Symbol": syms, "Shares": shares.values, "Source": src.values, "SharesAsOf": dated.values})
     df["Close"] = df["Symbol"].map(last["Close"]).astype(float)
     df["AsOf"] = asof.values
     df["MarketCap"] = (df["Shares"] * df["Close"]).round(0)
     df = df[["Symbol", "Shares", "Close", "MarketCap", "AsOf", "Source", "SharesAsOf"]]
-    df.to_csv(OUT, index=False, float_format="%.10g")
+    ps.write_text(df.to_csv(index=False, float_format="%.10g"), OUT)
     gone = df[df["MarketCap"].isna()]["Symbol"].tolist()
     print(f"market caps: {df['MarketCap'].notna().sum()}/{len(df)} "
           f"(nasdaq {int((df['Source'] == 'nasdaq').sum())}, yahoo {int((df['Source'] == 'yahoo').sum())}, "

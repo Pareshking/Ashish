@@ -31,7 +31,7 @@ class Reading:
 def sentence(text: str) -> str:
     """First letter capitalised, the rest as written (owner, 7 Nov: labels and
     asides began in lower case). Not str.capitalize(), which would lower
-    "200D EMA" and "Nifty"."""
+    "200D EMA" and "S&P 500"."""
     text = str(text or "")
     # Only when the text starts with a letter: "2 holdings would be sold" keeps
     # its lower case after the figure.
@@ -298,11 +298,11 @@ def equity_chart(
     benchmark: list[float] | None,
     names: tuple[str, str] = ("Strategy", "S&P 500"),
     key: str = "equity",
-    fmt: str = "rupee",
+    fmt: str = "usd",
     drawdown: list[float] | None = None,
 ) -> None:
     """Strategy against benchmark on real dates, with the drawdown under it when
-    given. Values are drawn as passed (rupees, not growth factors), so a
+    given. Values are drawn as passed (dollars, not growth factors), so a
     growth-factor formatter cannot multiply a portfolio value by 100. Hover for
     the date and every value."""
     from src.ui import lw_chart as lw

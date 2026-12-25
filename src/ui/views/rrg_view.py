@@ -14,16 +14,12 @@ from src.ui.system_param import stock_href
 from src.engine.pipeline import price_fingerprint
 from src.ui import page_kit as kit
 from src.ui.charts import render_rrg_chart
-from src.ui.components import gap_count, render_data_quality_footer
+from src.ui.components import page_footer
 
 
-# The benchmarks, named once so the selector and the dispatch cannot disagree.
-# Real NSE indices, as every other page measures against (S&P 500 is the
-# portfolio's benchmark). Value: the Yahoo symbol of the index.
-BENCHMARK_N500: str = "S&P 500"
-BENCHMARK_N50: str = "S&P 500"
-BENCHMARK_SYMBOLS: dict[str, str] = {BENCHMARK_N500: "SPY_TR", BENCHMARK_N50: "^GSPC"}
-BENCHMARK_OPTIONS: list[str] = list(BENCHMARK_SYMBOLS)
+# The portfolio's benchmark, with dividends, as the stocks' closes have them.
+BENCHMARK_NAME: str = "S&P 500"
+BENCHMARK_SYMBOL: str = "SPY_TR"
 
 
 @st.cache_data(show_spinner=False, ttl=3600)
@@ -35,7 +31,6 @@ def compute_rrg_data(
     lookback_weeks: int = 12,
     tail_weeks: int = 6,
     timeframe: str = "Weekly candle",
-    benchmark_choice: str = BENCHMARK_N500,
     end_date_str: str | None = None,
     _benchmark: pd.Series | None = None,
 ) -> pd.DataFrame:
@@ -54,7 +49,7 @@ def compute_rrg_data(
 
     daily_ret = prices.pct_change(fill_method=None)
 
-    # The benchmark is the chosen index's own return series. If it could not be
+    # The benchmark is the index's own return series. If it could not be
     # fetched, the loaded universe's equal-weighted return stands in, so the
     # chart still draws; the caption on the page says which was used.
     benchmark_ret = None
@@ -211,43 +206,24 @@ def render_rrg_view(
     # controls drawn beside and under it, whose state is set before a rerun
     # starts, so they are read here first.
     scope_now = st.session_state.get("rrg_scope_pill") or "Sector Indices"
-    bm_choice = st.session_state.get("rrg_bm_choice") or BENCHMARK_OPTIONS[0]
-    bm_series = fetch_benchmark_history(period="5y", symbol=BENCHMARK_SYMBOLS[bm_choice])
-    bm_used = bm_choice if len(bm_series) > 20 else "equal-weighted universe (index unavailable)"
-    subject = "Industries"
-    if scope_now == "Top Stocks":
-        subject = "Top stocks"
-    elif scope_now == "TV Sectors" and "TV_Sector" in rank_df.columns:
-        subject = "TV sectors"
+    bm_series = fetch_benchmark_history(period="5y", symbol=BENCHMARK_SYMBOL)
+    bm_used = BENCHMARK_NAME if len(bm_series) > 20 else "equal-weighted universe (index unavailable)"
+    subject = "Top stocks" if scope_now == "Top Stocks" else "Sectors"
     head = kit.page_head("Relative rotation", f"{subject} against the {bm_used}", actions=True)
     with head:
         scope_pill = st.segmented_control(
             "Compare",
-            ["Sector Indices", "Top Stocks", "TV Sectors"],
+            ["Sector Indices", "Top Stocks"],
             default="Sector Indices",
-            format_func=lambda k: {"Sector Indices": "Industries", "Top Stocks": "Top stocks",
-                                   "TV Sectors": "TV sectors"}[k],
+            format_func=lambda k: {"Sector Indices": "Sectors", "Top Stocks": "Top stocks"}[k],
             key="rrg_scope_pill",
             label_visibility="collapsed",
         ) or "Sector Indices"
         settings = st.popover("Chart settings", icon=":material/tune:")
 
-    target_col = "Industry"
-    if scope_pill == "Top Stocks":
-        target_col = "Symbol"
-    elif scope_pill == "TV Sectors" and "TV_Sector" in rank_df.columns:
-        target_col = "TV_Sector"
+    target_col = "Symbol" if scope_pill == "Top Stocks" else "Industry"
 
     with settings:
-        # Its value was read above, for the header and the benchmark series.
-        st.selectbox(
-            "Benchmark",
-            BENCHMARK_OPTIONS,
-            index=0,
-            key="rrg_bm_choice",
-            help="Each industry's strength is measured against this index. "
-                 "On the chart, 100 on each axis is the average of those shown.",
-        )
         tf_choice = st.segmented_control(
             "Timeframe",
             ["Weekly candle", "Daily candle"],
@@ -256,8 +232,8 @@ def render_rrg_view(
             required=True,
             key="rrg_tf_choice",
         ) or "Weekly candle"
-        tail_w = st.slider("Tail (weeks)", min_value=2, max_value=20, value=6, step=1,
-                           key="rrg_tl_w")
+        tail_w = st.slider("Tail (candles)", min_value=2, max_value=20, value=6, step=1,
+                           key="rrg_tl_w", help="How many weeks, or days on Daily, each trail covers.")
         lookback_w = st.number_input("Lookback (weeks)", min_value=4, max_value=52, value=12,
                                      step=1, key="rrg_lb_w")
         n_total_dates = len(adj_close)
@@ -274,11 +250,11 @@ def render_rrg_view(
             sel_date_str = adj_close.index[-1].strftime("%Y-%m-%d")
 
     kit.caption(
-        f"{tf_choice.split()[0]} · tail {tail_w}w · lookback "
+        f"{tf_choice.split()[0]} · tail {tail_w}{'d' if 'Daily' in tf_choice else 'w'} · lookback "
         f"{lookback_w}w · {pd.to_datetime(sel_date_str):%-d %b %Y}"
     )
 
-    ph = f"{sel_date_str}_{price_fingerprint(adj_close)}_{bm_choice}_{tf_choice}_{target_col}"
+    ph = f"{sel_date_str}_{price_fingerprint(adj_close)}_{tf_choice}_{target_col}"
     rrg_df = compute_rrg_data(
         ph,
         adj_close,
@@ -287,7 +263,6 @@ def render_rrg_view(
         lookback_weeks=lookback_w,
         tail_weeks=tail_w,
         timeframe=tf_choice,
-        benchmark_choice=bm_choice,
         end_date_str=sel_date_str,
         _benchmark=bm_series,
     )
@@ -368,12 +343,9 @@ def render_rrg_view(
             st.download_button(
                 "Export CSV",
                 rrg_df.drop(columns=[c for c in ("Trail_R", "Trail_M") if c in rrg_df.columns])
+                .rename(columns={"Industry": "Symbol" if target_col == "Symbol" else "Sector"})
                 .to_csv(index=False).encode(),
                 "rrg.csv", "text/csv", key="dl_rrg_csv",
             )
 
-    render_data_quality_footer(
-        total_stocks=len(rank_df),
-        gap_count=gap_count(rank_df),
-        short_count=int((rank_df.get("Short History", pd.Series()) == "Yes").sum()),
-    )
+    page_footer(rank_df)

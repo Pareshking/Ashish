@@ -10,7 +10,8 @@ CLOSE: it does not share Yahoo's pipeline.
 
 Writes ``reports/nasdaq_audit_<date>.csv`` (one row per symbol) and prints a
 summary. Exit 1 when the share of compared closes within TOLERANCE falls below
-PASS_SHARE, so a scheduled run alerts.
+PASS_SHARE, or when Nasdaq.com answered for fewer than MIN_SERVED of the symbols
+asked (silence is not agreement), so a scheduled run alerts.
 """
 
 from __future__ import annotations
@@ -32,6 +33,7 @@ from src.loaders import price_store as ps  # noqa: E402
 
 TOLERANCE = 0.005        # 0.5% of the close
 PASS_SHARE = 0.995       # of all compared (symbol, date) pairs
+MIN_SERVED = 0.8         # of the symbols asked
 DELAY_S = 0.5
 
 
@@ -101,7 +103,7 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
 
     today = mt.ny_today()
-    start = args.since or str(today.replace(year=today.year - 10))
+    start = args.since or str((pd.Timestamp(today) - pd.DateOffset(years=10)).date())
     long = ps.read_long(start=start)
     # A former member is compared only while anything reads its rows: later ones
     # are often another company under a reused ticker (WOLF, PARA, SPWR: Nov 2026).
@@ -152,6 +154,10 @@ def main(argv=None) -> int:
     rep[["recent_compared", "recent_within"]] = rep[["recent_compared", "recent_within"]].fillna(0)
     rn, rw = int(rep["recent_compared"].sum()), int(rep["recent_within"].sum())
     rshare = rw / rn if rn else 0.0
+    for c in ("worst_pct", "recent_worst_pct"):
+        if c not in rep:            # not one symbol answered
+            rep[c] = float("nan")
+    rep["error"] = rep["error"].fillna("")       # read back from a checkpoint
     bad = rep[(rep["compared"] > 0) & (rep["within"] < rep["compared"])].sort_values("worst_pct", ascending=False)
     print(f"Nasdaq cross-check {today}: {len(rep)} symbols, {n:,} closes compared, "
           f"{share:.4%} within {TOLERANCE:.1%}; {int((rep['error'] != '').sum())} symbols not served")
@@ -168,6 +174,10 @@ def main(argv=None) -> int:
         print("symbols with closes outside tolerance (worst first):")
         print(bad.head(30).to_string())
     print(f"report: {out}")
+    served = int((rep["compared"] > 0).sum())
+    if served < MIN_SERVED * len(rep):
+        print(f"::error::Nasdaq.com answered for {served} of {len(rep)} symbols: too few to judge by")
+        return 1
     # The pass mark applies to the window the site reads; the full ten years
     # are reported (spin-offs Yahoo never adjusted sit there).
     return 0 if rshare >= PASS_SHARE else 1

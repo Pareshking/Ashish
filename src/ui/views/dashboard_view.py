@@ -22,6 +22,7 @@ from src.core.market_time import ny_now
 from src.engine import size_leadership as sl
 from src.engine.actions import plan_rebalance
 from src.engine.exit_watch import (
+    LEAVING,
     SELL,
     STATUS_LABEL,
     UNKNOWN,
@@ -32,8 +33,9 @@ from src.engine.exit_watch import (
     least_room,
     nearest_rule,
 )
+from src.engine.systems import membership_for
 from src.engine.track_record import TRACK_RECORD_CONFIG
-from src.loaders.index_levels import fetch_index_levels, nse_benchmarks
+from src.loaders.index_levels import fetch_index_levels, fetch_total_levels, nse_benchmarks
 from src.ui import formats as fmt
 from src.ui import page_kit as kit
 from src.ui.page_kit import _series_of
@@ -63,25 +65,10 @@ def _link(sym: str) -> str:
     return f'<a href="{stock_href(sym)}" target="_self">{html.escape(sym)}</a>'
 
 
-def answer_line(mtd, bench_mtd, n_watch: int, n_sell: int, check: pd.Timestamp) -> str:
-    """The page's one sentence. Built from the same figures shown below it."""
-    parts = []
-    if mtd is not None and pd.notna(mtd):
-        parts.append(f"The book is {_pct(mtd)} this month"
-                     + (f" against {_pct(bench_mtd)} for the S&P 500" if pd.notna(bench_mtd) else ""))
-    risk = []
-    if n_sell:
-        risk.append(f"{n_sell} would be sold if the month ended today")
-    if n_watch:
-        risk.append(f"{n_watch} {'is' if n_watch == 1 else 'are'} close to a rule")
-    parts.append("; ".join(risk) if risk else "no holding is close to a rule")
-    parts.append(f"next rebalance {_day(check, weekday=True)}")
-    return "; ".join(parts) + "."
-
-
-def headline_parts(mtd, bench_mtd, n_watch: int, n_sell: int, check: pd.Timestamp) -> tuple[str, str]:
+def headline_parts(mtd, bench_mtd, n_watch: int, n_sell: int, check: pd.Timestamp,
+                   leaving: list[str] | None = None) -> tuple[str, str]:
     """The page's news, as tipsheet opens a page: the month's result as the
-    title, the risk and the next date beneath it. Same figures as answer_line."""
+    title, the risk and the next date beneath it."""
     def moved(v) -> str:
         r = round(float(v) * 100, 1)
         return f"rose {abs(r):.1f}%" if r > 0 else f"fell {abs(r):.1f}%" if r < 0 else "was flat"
@@ -94,6 +81,8 @@ def headline_parts(mtd, bench_mtd, n_watch: int, n_sell: int, check: pd.Timestam
     risk = []
     if n_sell:
         risk.append(f"{n_sell} holding{'s' if n_sell != 1 else ''} would be sold if the month ended today")
+    if leaving:
+        risk.append(f"{', '.join(leaving)} {'is' if len(leaving) == 1 else 'are'} leaving without a sale")
     if n_watch:
         risk.append(f"{n_watch} {'is' if n_watch == 1 else 'are'} close to a rule")
     sub = ("; ".join(risk) if risk else "No holding is close to a rule") + \
@@ -104,13 +93,17 @@ def headline_parts(mtd, bench_mtd, n_watch: int, n_sell: int, check: pd.Timestam
 def _at_risk_html(a: pd.DataFrame, rules: Rules) -> str:
     rows = a[a["status"] != UNKNOWN].copy()
     rows["_room"] = [least_room(r, rules) for _, r in rows.iterrows()]
-    rows = rows.sort_values("_room", na_position="last").head(AT_RISK_ROWS)
+    # No room to measure when a stock left the index or stopped trading; it is
+    # still going, so it comes before the holds, not after them.
+    going = rows["status"].isin([SELL, LEAVING]) & rows["_room"].isna()
+    rows = (rows.assign(_room=rows["_room"].astype(float).mask(going, -1.0))
+            .sort_values("_room", na_position="last").head(AT_RISK_ROWS))
     out = []
     for _, r in rows.iterrows():
         room = r["_room"]
         w = 0.0 if room is None or pd.isna(room) else max(2.0, min(100.0, room / RANK_SCALE * 100))
         status = r["status"]
-        rule = r["why"] if status == SELL else nearest_rule(r, rules)
+        rule = r["why"] if status in (SELL, LEAVING) else nearest_rule(r, rules)
         out.append(
             f'<div class="db-risk-row {status}" role="row"><span class="db-sym" role="rowheader">{_link(str(r["Symbol"]))}'
             f'<small>{html.escape(str(r.get("Industry") or ""))}</small></span>'
@@ -184,7 +177,7 @@ def book_risk_html(res, as_of_record: pd.Timestamp | None) -> str:
                 else "Drawdown at the last month-end")
         bdd = fmt.pct(res.bench_drawdown) if res.bench_drawdown is not None else ""
         row(when, fmt.pct(res.drawdown), bdd, "down" if res.drawdown < 0 else "")
-        row("Worst month-end drawdown since the record began", fmt.pct(res.max_drawdown))
+        row("Worst drawdown since the record began, daily", fmt.pct(res.max_drawdown))
     for t in ("S&P 500", "S&P 400", "S&P 600", "Outside"):
         if res.tiers.get(t):
             row(f"Weight in the {t}" if t != "Outside" else "Weight outside these indices", f"{res.tiers[t] * 100:.0f}%")
@@ -225,13 +218,13 @@ def render_dashboard_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
         kit.note("No model book yet.", "The book forms once the strategy has its price history.")
         return
 
-    a = assess(rank_df, symbols, rules)
+    a = assess(rank_df, symbols, rules, prices=adj_close, membership=membership_for(system))
     plan = plan_rebalance(rank_df, symbols, top_n=int(cfg["top_n"]), buffer_n=rules.buffer_n,
-                          stock_cap=float(cfg["stock_cap"]), sector_cap=float(cfg["sector_cap"]))
+                          stock_cap=float(cfg["stock_cap"]), sector_cap=float(cfg["sector_cap"]), assessed=a)
     held = a[a["Symbol"].isin(plan.holds)]
     n_watch = int(held["status"].eq(WATCH).sum())
 
-    _title, _sub = headline_parts(mtd, bench_mtd, n_watch, len(plan.sells), check)
+    _title, _sub = headline_parts(mtd, bench_mtd, n_watch, len(plan.sells), check, plan.leaving)
     kit.headline(f"Dashboard · closes of {as_of:%-d %b %Y}", _title, _sub)
     # "On this page", as on Breadth (owner, 8 Nov 2026). Filled in at the end,
     # with only the sections that were drawn, so no link points at nothing.
@@ -245,13 +238,16 @@ def render_dashboard_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
         size_ok, _ = sl.cross_check(levels, bench["sp1500"])
     nifty500 = (benchmark_close if benchmark_close is not None and len(benchmark_close)
                 else _series_of(bench, "bench_tr"))
+    # Sizes with dividends in the answers and the table; the strip quotes the indices.
+    totals = fetch_total_levels()
+    total_ok = totals is not None and size_ok and sl.cross_check(totals, bench["sp1500"])[0]
     _strip = {"S&P 500": nifty500} if nifty500 is not None else {}
     _strip.update(size_closes(levels, size_ok))
     if _strip:
         st.html(market_strip_html(_strip))
     # Paresh's NSE sector-index rotation has no US counterpart in our data.
     sectors = None
-    drawn = render_market_questions(rank_df, adj_close, nifty500, size_closes(levels, size_ok), sectors)
+    drawn = render_market_questions(rank_df, adj_close, nifty500, size_closes(totals, total_ok), sectors)
 
     # Two columns, each a stack, so a short block never leaves a hole beside
     # a long one (owner, 7 Nov: "unnecessary white spaces and large gaps").
@@ -295,7 +291,8 @@ def render_dashboard_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
             f'session{"s" if n_sess != 1 else ""} away</dd>'
             f'<dt>Fill</dt><dd>{_day(fill, weekday=True)}</dd>'
             f'<dt>Sell</dt><dd>{_names(plan.sells)}</dd>'
-            f'<dt>Buy</dt><dd>{_names(plan.buys)}</dd>'
+            + (f'<dt>Leaving</dt><dd>{_names(plan.leaving)}, nothing to sell</dd>' if plan.leaving else '')
+            + f'<dt>Buy</dt><dd>{_names(plan.buys)}</dd>'
             f'<dt>Next in line</dt><dd>{_names(plan.next_in_line)}</dd>'
             f'{_churn_row(record, len(plan.buys), len(symbols))}'
             '</dl>')
@@ -303,13 +300,13 @@ def render_dashboard_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
                          page_href("actions"), "Actions")
 
     size_drawn = False
-    with low_l, kit.card("Size leadership", "db_size", "price return, S&P index closes"):
+    with low_l, kit.card("Size leadership", "db_size", "dividends included; the funds SPY, IJH, IJR"):
         res = None
-        if levels is None or bench is None or "bench_tr" not in bench or "sp500" not in bench:
+        if totals is None or bench is None or "sp1500_total" not in bench:
             kit.caption("Index levels are not available right now, so this table is left out.")
         else:
-            ok, why = sl.cross_check(levels, bench["sp1500"])
-            res = sl.size_leadership(levels, bench["sp1500"]) if ok else None
+            ok, why = sl.cross_check(totals, bench["sp1500_total"])
+            res = sl.size_leadership(totals, bench["sp1500_total"]) if ok else None
             if not ok:
                 kit.caption(f"Left out: the index file failed its check ({why}).")
             elif res is None:

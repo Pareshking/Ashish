@@ -17,7 +17,7 @@ computed live and shown beside the frozen months, never folded into them.
 
 Conventions match the reference tracker:
   Q1 = Jan·Feb·Mar, Q2 = Apr·May·Jun, Q3 = Jul·Aug·Sep, Q4 = Oct·Nov·Dec
-  CY = Jan..Dec compounded;  FY = Apr(Y)..Mar(Y+1) compounded (Indian FY)
+  CY = Jan..Dec compounded
 """
 
 from __future__ import annotations
@@ -37,9 +37,9 @@ from src.core.logger import logger
 # starts here; earlier "returns" would be pure hindsight simulation presented
 # beside real ones.
 # US (owner, 10 Nov 2026: "2026 start"): January 2026, as Paresh's record.
-# January to October 2026 were struck on 10 Nov 2026 by replay, on today's
-# S&P 500 list (membership history begins 10 Nov 2026), so they carry
-# survivorship bias; the ledger records this ("replayed").
+# January to October 2026 were struck on 10 Nov 2026 by replay, on the S&P 500
+# as it stood at each month-end; the rules were chosen with those months already
+# known, so the ledger marks them "replayed".
 INCEPTION = pd.Period("2026-01", freq="M")
 
 # Repo-root anchored: see the note on LOG_PATH in corporate_actions.py. A
@@ -77,6 +77,11 @@ TRACK_RECORD_CONFIG: dict[str, Any] = {
     # 10 Nov 2026). Forward-dated, so every frozen month keeps its
     # fingerprint and replays unchanged.
     "ema_warmup_from": "2026-11-30",
+    # A stock whose price an agreed cash takeover holds in place (volatility under
+    # 5% a year over 42 sessions) is neither bought nor kept, from the 31 Dec 2026
+    # signal (owner, 25 Dec 2026, after AES; filters.pinned_by_deal,
+    # docs/MOMENTUM_PREREG.md stage 7).
+    "pinned_from": "2026-12-31",
     # Six-monthly reset (owner, 8 Nov 2026: "6 monthly reset final", after TODO
     # S111's tests of four rules with a tax estimate, on PARESH's Nifty 500 2010-26, after
     # tax, monthly reset 15.41% a year, six-monthly 15.30%, the owner's fixed
@@ -95,14 +100,13 @@ TRACK_RECORD_CONFIG: dict[str, Any] = {
     "weight_reset_months": [3, 9],
     "hold_cap_from": "2026-11-30",
     # Position and industry caps (owner, 2026-10-02), HARD: no stock above 5%
-    # and no NSE industry above 40% of the book at any rebalance. Enforced at
+    # and no GICS sector above 40% of the book at any rebalance. Enforced at
     # selection (at most 8 of 20 names per industry; the rest go to the
     # next-ranked name) and never relaxed by the weight projection. Between
     # rebalances the book is held (accrual buy_and_hold), so price moves can
     # carry an industry past 40% until the next rebalance trims it.
-    # Industry labels are the NSE index file's, with TradingView mapped onto them
-    # for former members (loaders/former_members.industry_for) -- today's labels,
-    # not point-in-time ones; no classification history is committed.
+    # Labels are today's GICS sectors, and for a former member the one it last
+    # carried on the lists (loaders/former_members); not point-in-time ones.
     "stock_cap": 0.05,
     "sector_cap": 0.40,
     "caps": "hard_at_rebalance",
@@ -113,12 +117,8 @@ TRACK_RECORD_CONFIG: dict[str, Any] = {
     # fills (buy and hold) instead of re-weighting it to target every session;
     # months frozen before that stay as they are and read as a separate regime.
     "accrual": "buy_and_hold",
-    # The price basis, also not a run_backtest argument. From 2026-10-01 the 750's record
-    # is struck on Screener's closes, as the live ranking is, with NSE's closes as
-    # published (then Yahoo's) only where Screener has none (src/loaders/nse_prices.py).
-    # Not Yahoo's restated adjusted closes: a rebuilt month ranks on what was published,
-    # and a stock that has since merged away keeps its prices.
-    # scripts/update_track_record.py records the basis it actually used.
+    # The price basis, also not a run_backtest argument: Yahoo's split-adjusted
+    # closes with dividends reinvested from its actions (src/loaders/price_store.py).
     "prices": "yahoo_split_adjusted_dividends_from_actions",
 }
 
@@ -218,7 +218,7 @@ def config_fingerprint(**params: Any) -> str:
 
 # Rules that start on a signal date. A month governed by an earlier signal was
 # not struck under them, so they are left out of that month's fingerprint.
-FORWARD_DATED_KEYS = ("members_only_scoring_from", "hold_cap_from", "ema_warmup_from")
+FORWARD_DATED_KEYS = ("members_only_scoring_from", "hold_cap_from", "ema_warmup_from", "pinned_from")
 # Settings that exist only with a forward-dated rule: left out with it.
 FORWARD_DATED_COMPANIONS = {"hold_cap_from": ("hold_cap", "buy_size", "weight_reset_months")}
 
@@ -269,7 +269,7 @@ def ledger_from_curves(strategy_curve: pd.Series, benchmark_curve: pd.Series | N
     The Portfolio page's calendar grid reads the frozen ledger; a backtest has no
     ledger, only curves. This gives `build_combined_grid` the same input from a
     curve, so a backtest's year-by-month table is computed by the very code the
-    record's is (CY, FY and quarter conventions included). Alpha is the month's
+    record's is (CY and quarter conventions included). Alpha is the month's
     strategy return minus its benchmark return, as in the ledger. The ledger's
     inception is the first month of the curve, so the grid starts there and not
     at the record's own inception.
@@ -384,33 +384,6 @@ def finalize_months(
     return out, added, skipped
 
 
-def drift_report(
-    ledger: dict[str, Any], strategy_curve: pd.Series
-) -> list[dict[str, Any]]:
-    """Where a recompute now disagrees with what was frozen. Stored always wins.
-
-    Not an error: prices get revised, universes change. It is a diagnostic --
-    a large drift means the recomputed backtest and the record have parted
-    company, which is worth knowing even though the record does not move.
-    """
-    recomputed = calendar_month_returns(strategy_curve)
-    out: list[dict[str, Any]] = []
-    for key, entry in sorted(ledger.get("months", {}).items()):
-        period = pd.Period(key, freq="M")
-        if period not in recomputed.index:
-            continue
-        now = float(recomputed.loc[period])
-        was = entry.get("strategy")
-        if was is None:
-            continue
-        if abs(now - float(was)) > 5e-4:
-            out.append(
-                {"month": key, "stored": float(was), "recomputed": now,
-                 "drift": now - float(was)}
-            )
-    return out
-
-
 # ── Presentation ─────────────────────────────────────────────────────────────
 
 def _series_from(ledger: dict[str, Any], field: str) -> pd.Series:
@@ -430,7 +403,7 @@ def build_grid(
     mtd: tuple[pd.Period, float] | None = None,
     years: Sequence[int] | None = None,
 ) -> pd.DataFrame:
-    """Year-by-month grid with CY, FY and calendar-quarter aggregates.
+    """Year-by-month grid with CY and calendar-quarter aggregates.
 
     `mtd` adds the live, unfrozen month-to-date figure into its own cell so the
     current month is visible without being recorded. It is included in the
@@ -495,10 +468,10 @@ def build_combined_grid(
     in June", and that should be one glance down a column.
 
     Rows are grouped by year, then Strategy / S&P 500 / Alpha, so a year reads
-    as a block. Each row is built by `build_grid`, so the CY/FY/quarter
+    as a block. Each row is built by `build_grid`, so the CY and quarter
     conventions cannot drift between the combined and per-series views.
 
-    The Alpha row's CY, FY and quarter cells are the plain difference, the
+    The Alpha row's CY and quarter cells are the plain difference, the
     year's strategy return minus the year's index return (owner, 2026-10-07,
     TODO S40): 2010 at +17.7% against +25.2% reads -7.5 pts on every page.
     `alpha_as_difference=False` gives the monthly alphas compounded instead
@@ -624,8 +597,10 @@ def summary_stats(
     ann_s = (1 + total_s) ** (12.0 / n) - 1 if total_s is not None and n else None
     ann_b = (1 + total_b) ** (12.0 / n) - 1 if total_b is not None and n else None
 
+    # From the starting capital, not from the end of the first month: a record
+    # that opens with a loss is down from its peak, which is where it began.
     equity = (1 + strat).cumprod()
-    max_dd = float((equity / equity.cummax() - 1).min()) if n else 0.0
+    max_dd = float((equity / equity.cummax().clip(lower=1.0) - 1).min()) if n else 0.0
     beat = (
         float((strat.reindex(bench.index) > bench).mean()) if not bench.empty else None
     )

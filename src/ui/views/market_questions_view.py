@@ -93,11 +93,6 @@ def _changed(a: mq.Answer) -> str:
 DASH_ANCHORS = {"breadth": "d-breadth", "trend": "d-trend", "lead": "d-lead", "change": "d-change"}
 
 
-def _sector_pts(v: float) -> str:
-    """A fraction as signed points, "+8.7" / "−4.1" (the sector tables)."""
-    return f"{v * 100:+.1f}".replace("-", "−")
-
-
 def _answer_html(a: mq.Answer, kind: str, href: str, link: str) -> str:
     words = _VOTE_WORD[kind]
     rows = "".join(
@@ -131,7 +126,7 @@ def _leaders_html(ld: mq.Leaders, href: str) -> str:
         f'<section class="mq" aria-label="What is leading?"><h2 id="{DASH_ANCHORS["lead"]}">What is leading?</h2>'
         f'<p class="mq-v">{html.escape(verdict)}</p><p class="mq-s">{html.escape(ld.sentence)}</p>'
         # The size indices' figures are the Size leadership block's, below.
-        + ('<table><thead><tr><th scope="col">Industries, median stock against the S&P 500</th>'
+        + ('<table><thead><tr><th scope="col">Sectors, median stock against the S&P 500</th>'
            f'<th scope="col" style="text-align:left">6M and 1M</th></tr></thead><tbody>{"".join(groups)}</tbody></table>')
         + f'<p class="mq-ch">Sectors are GICS\'s, at least five stocks each; points are the median stock\'s return less the S&P 500\'s.</p>'
         f'<a class="mq-more" href="{html.escape(href)}" target="_self">Sectors →</a></section>')
@@ -139,6 +134,15 @@ def _leaders_html(ld: mq.Leaders, href: str) -> str:
 
 def _t(v: float | None) -> str:
     return "" if v is None else ("up" if v > 0 else "down" if v < 0 else "")
+
+
+def _inputs_key(px: pd.DataFrame, bench: pd.Series, size: dict[str, pd.Series],
+                industry: pd.Series) -> str:
+    """Every input's content. The index entered as its last date only, so a
+    close corrected on the same date kept the old answer for up to an hour."""
+    levels = pd.DataFrame({"bench": bench.dropna(), **size})
+    sectors = int(pd.util.hash_pandas_object(industry.astype(str)).sum()) if len(industry) else 0
+    return "|".join([price_fingerprint(px), price_fingerprint(levels), ",".join(sorted(size)), str(sectors)])
 
 
 @st.cache_data(show_spinner=False, ttl=3600)
@@ -163,16 +167,13 @@ def render_market_questions(rank_df: pd.DataFrame, prices: pd.DataFrame, bench: 
     """The Dashboard's answers. Returns (anchor, question) for each one drawn,
     for the page's "On this page" line.
 
-    (`sectors` is unused: Paresh's NSE sector-index rotation),
-    "Which sectors lead?" and "Is leadership changing?" replace the industry
-    groups' "What is leading?" (owner, 8 Nov 2026, TODO S109); without them,
-    the industries' answer stays."""
+    "What is leading?" is answered from the GICS sectors of the ranked stocks."""
     if prices is None or prices.empty or bench is None or bench.dropna().empty:
         return []
     syms = [s for s in rank_df["Symbol"] if s in prices.columns]
     px = prices[syms]
     industry = rank_df.drop_duplicates("Symbol").set_index("Symbol").get("Industry", pd.Series(dtype=str))
-    key = "|".join([price_fingerprint(px), str(bench.dropna().index[-1]), ",".join(sorted(size))])
+    key = _inputs_key(px, bench, size, industry)
     breadth, trend, leaders = _answers(key, px, industry, bench.dropna(), size)
     cols, drawn = [], []
     if breadth is not None:
@@ -181,8 +182,6 @@ def render_market_questions(rank_df: pd.DataFrame, prices: pd.DataFrame, bench: 
     if trend is not None:
         cols.append(_answer_html(trend, "trend", page_href("breadth"), "Market breadth"))
         drawn.append((DASH_ANCHORS["trend"], trend.question))
-    # Paresh answered "Which sectors lead?" from NSE's sector indices when it
-    # had them; here the answer is always the GICS-sector reading below.
     if leaders is not None:
         cols.append(_leaders_html(leaders, page_href("sectors")))
         drawn.append((DASH_ANCHORS["lead"], "What is leading?"))
@@ -214,7 +213,6 @@ _PAGE_CSS = """<style>
 .qp td:first-child{text-align:left;padding-left:0}
 .qp td.rule{text-align:left;color:var(--c-muted);font-size:12.5px}
 .qp td.up{color:var(--c-up);font-weight:600}.qp td.down{color:var(--c-down);font-weight:600}.qp td.mid{color:var(--c-muted)}
-.qp-tag{font-size:12px;color:var(--c-muted);margin-left:6px}
 .qp-note{font-size:12.5px;color:var(--c-muted);margin:6px 0 0}
 @media (max-width:900px){.qp-top{grid-template-columns:1fr}.qp td.rule,.qp th.rule{display:none}}
 /* Phone: each evidence row stacks, the measure on a line of its own, then
@@ -398,7 +396,8 @@ def _breadth_charts(bench: pd.Series, share200: pd.Series, weekly: pd.Series,
     if share200.empty:
         return
     end = share200.index[-1]
-    since = end - pd.DateOffset(years=3)
+    # The index starts where the share does, so both lines span the same days.
+    since = max(end - pd.DateOffset(years=3), share200.index[0])
     y0 = mq._on_or_before(bench.dropna().index, end - pd.DateOffset(years=1))
     b1 = mq._on_or_before(bench.dropna().index, end)
     s0 = mq._on_or_before(share200.index, end - pd.DateOffset(years=1))
@@ -410,7 +409,7 @@ def _breadth_charts(bench: pd.Series, share200: pd.Series, weekly: pd.Series,
                         f"200D EMA went from {share200.loc[s0]:.0f}% to {share200.iloc[-1]:.0f}%",
                         "The index above, the share of the ranked stocks above their own 200D EMA below, "
                         "on one time axis. When the index rises while the lower line falls, fewer stocks "
-                        "are carrying it. Three years; Yahoo closes.")
+                        f"are carrying it. Since {since:%b %Y}; the SPY fund, dividends included (Yahoo).")
         lw.render([
             {"height": 170, "series": [{"name": "S&P 500", "type": "line", "color": lw.INK, "fmt": "num",
                                         "data": _pts(bench, since)}]},
@@ -463,7 +462,6 @@ def _trend_charts(bench: pd.Series, size: dict[str, pd.Series]) -> None:
         ]}], key="q_trend_10m")
     with right:
         rel = {}
-        # Against the S&P 500's own price index: b carries dividends.
         b = size["S&P 500"].dropna().sort_index() if "S&P 500" in size else b
         for name, s in size.items():
             if name == "S&P 500":
@@ -482,7 +480,7 @@ def _trend_charts(bench: pd.Series, size: dict[str, pd.Series]) -> None:
             _chart_head(f"Over the year, {best} did best against the S&P 500 ({_fmt.signed(last[best], 1)} pts) and "
                         f"{worst} worst ({_fmt.signed(last[worst], 1)} pts)",
                         "Each size index divided by the S&P 500, set to 100 a year ago; above 100 it has "
-                        "done better. S&P index closes (Yahoo), price only.")
+                        "done better. The funds SPY, IJH and IJR, dividends included (Yahoo).")
             colours = ["var(--c-up)", "var(--c-caution)", "var(--c-teal)", "var(--c-violet)"]
             lw.render([{"height": 300, "levels": [{"value": 100, "color": lw.GREY, "title": "100"}],
                         "series": [{"name": k, "type": "line", "color": colours[i % len(colours)], "fmt": "num",
@@ -506,7 +504,7 @@ def render_breadth_questions(rank_df: pd.DataFrame, prices: pd.DataFrame, bench:
     syms = [s for s in rank_df["Symbol"] if s in prices.columns]
     px = prices[syms]
     industry = rank_df.drop_duplicates("Symbol").set_index("Symbol").get("Industry", pd.Series(dtype=str))
-    key = "|".join([price_fingerprint(px), str(bench.dropna().index[-1]), ",".join(sorted(size))])
+    key = _inputs_key(px, bench, size, industry)
     breadth, trend, _ = _answers(key, px, industry, bench.dropna(), size)
     st.html(_CSS + _PAGE_CSS + _CHART_CSS + '<nav class="qp-nav" aria-label="On this page">'
             '<a href="#q-breadth">Are most stocks taking part?</a>'
@@ -599,7 +597,7 @@ def _rel_bars_html(sec: pd.DataFrame) -> str:
             '.rb-v{text-align:right;font-variant-numeric:tabular-nums;color:var(--c-ink)}'
             '.rb-v small{color:var(--c-muted);font-size:12px}'
             '@media (max-width:700px){.rb-row{grid-template-columns:110px minmax(0,1fr) 84px}}</style>'
-            f'<div role="img" aria-label="Industries by six months against the S&P 500, with the last month">'
+            f'<div role="img" aria-label="Sectors by six months against the S&P 500, with the last month">'
             f'{"".join(rows)}</div>')
 
 
@@ -622,10 +620,10 @@ def leaders_section_html(ld: mq.Leaders, months: pd.DataFrame) -> str:
         items = "".join(f'<p><span>{html.escape(r.Industry)}</span><span>{_num(r.rel_6m, "pts")} · '
                         f'{_num(r.rel_1m, "pts")}</span></p>' for r in g.itertuples()) or "<p><span>None</span></p>"
         quads.append(f'<div><b class="{tone}">{html.escape(title)} ({len(g)})</b>'
-                     '<p class="qh"><span>Industry</span><span>6M · 1M, pts</span></p>'
+                     '<p class="qh"><span>Sector</span><span>6M · 1M, pts</span></p>'
                      f'{items}</div>')
     bars_html = _rel_bars_html(sec)
-    quad_html = ('<h3>Industries by six months and one month</h3>'
+    quad_html = ('<h3>Sectors by six months and one month</h3>'
                  '<p class="qp-note" style="margin:0 0 6px">Each figure is the median stock\'s return less '
                  'the S&P 500\'s, in points: over six months, then over one month.</p>'
                  f'<div class="qp-quad">{"".join(quads)}</div>' + bars_html)
@@ -649,7 +647,7 @@ def leaders_section_html(ld: mq.Leaders, months: pd.DataFrame) -> str:
             body.append(f'<tr><td>{html.escape(name)}</td>{cells}<td class="run">{_run_text(int(r["run"]))}</td>'
                         f'<td class="tot {_t(r["total"])}">{_num(r["total"], "pts")}</td></tr>')
         heat_html = ('<h3>Month by month against the S&P 500</h3>' + run_line +
-                     '<div class="qp-heat"><table><thead><tr><th scope="col">Industry</th>' + head +
+                     '<div class="qp-heat"><table><thead><tr><th scope="col">Sector</th>' + head +
                      '<th scope="col">Run</th><th scope="col">12 months</th></tr></thead>'
                      f'<tbody>{"".join(body)}</tbody></table></div>'
                      '<p class="qp-note">Each cell is the median stock\'s return in that month less the '
@@ -689,7 +687,7 @@ def render_leaders_section(rank_df: pd.DataFrame, prices: pd.DataFrame, bench: p
     syms = [s for s in rank_df["Symbol"] if s in prices.columns]
     px = prices[syms]
     industry = rank_df.drop_duplicates("Symbol").set_index("Symbol").get("Industry", pd.Series(dtype=str))
-    key = "|".join([price_fingerprint(px), str(bench.dropna().index[-1]), ",".join(sorted(size)), "full"])
+    key = _inputs_key(px, bench, size, industry)
     leaders, months = _leaders_full(key, px, industry, bench.dropna(), size)
     if leaders is None:
         return False

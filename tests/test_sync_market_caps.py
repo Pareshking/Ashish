@@ -68,3 +68,24 @@ def test_nasdaq_answering_is_used(world, monkeypatch):
     assert mc.main() == 0
     d = pd.read_csv(out).set_index("Symbol")
     assert d.at["AAA", "Source"] == "nasdaq" and d.at["AAA", "SharesAsOf"] == "2026-12-23"
+
+
+def test_a_member_nasdaq_leaves_out_keeps_its_last_count(world, monkeypatch):
+    # Half an answer sent the rest to Yahoo, which counts one share class of
+    # dual-class companies (27 members more than 10% off on 24 Dec 2026).
+    out, _ = world
+    monkeypatch.setattr(mc, "nasdaq_shares", lambda: pd.Series({"AAA": 310.0}))
+    assert mc.main() == 0
+    d = pd.read_csv(out).set_index("Symbol")
+    assert (d.at["SPIN", "Shares"], d.at["SPIN", "Source"], d.at["SPIN", "SharesAsOf"]) == (50, "carried", "2026-12-16")
+    assert d.at["NEW", "Source"] == "yahoo"
+
+
+def test_yahoo_silent_for_a_member_nasdaq_never_has_leaves_no_blank(world, monkeypatch):
+    out, _ = world
+    monkeypatch.setattr(mc, "nasdaq_shares", lambda: pd.Series({"AAA": 310.0, "SPIN": 51.0}))
+    mc.main()
+    monkeypatch.setattr(mc, "yahoo_shares", lambda syms: pd.Series(dtype=float))
+    assert mc.main() == 0
+    d = pd.read_csv(out).set_index("Symbol")
+    assert d.at["NEW", "Shares"] == 7 and d.at["NEW", "Source"] == "carried"

@@ -4,7 +4,6 @@ Strategy Backtesting View Controller with Friction & Turnover Attribution.
 
 import html
 import math
-from pathlib import Path
 
 import pandas as pd
 import streamlit as st
@@ -45,7 +44,7 @@ def rebalance_rule_kwargs(rule: str) -> dict:
     return {"hold_cap": cfg["hold_cap"], "hold_cap_from": None, "buy_size": cfg["buy_size"],
             "weight_reset_months": tuple(cfg["weight_reset_months"])}
 from src.ui.components import (
-    gap_count, render_data_quality_footer, _render_calendar_returns, _render_yearly_summary,
+    page_footer, _render_calendar_returns, _render_yearly_summary,
 )
 from src.ui.theme import render_saas_table
 
@@ -71,14 +70,13 @@ def _canonical_account_stats(ledger: dict, live_meta: dict | None) -> dict:
 
 
 def _day(value) -> str:
-    """A date as the rest of the site writes it (01 Oct 2026); a dash when absent."""
+    """A date as the rest of the site writes it (1 Oct 2026); a dash when absent."""
     try:
         return f"{pd.Timestamp(value):%-d %b %Y}" if value else "—"
     except (TypeError, ValueError):
         return str(value)
 
 
-@st.fragment
 def _tone(v) -> str:
     if v is None or pd.isna(v):
         return ""
@@ -102,9 +100,6 @@ def _long_value():
     from src.loaders import nse_long
 
     return nse_long.load_value()
-
-
-HISTORICAL_INDUSTRIES = Path(__file__).resolve().parents[3] / "data" / "reference" / "historical_industries.csv"
 
 
 @st.cache_data(show_spinner=False)
@@ -138,10 +133,9 @@ def _history_bounds() -> dict | None:
 def _history_inputs(rank_df: pd.DataFrame, choice: dict, bounds: dict) -> dict | None:
     """The long backtest's inputs for the settings applied, or None when it cannot run.
 
-    Owner, 2026-10-03: any index from Jan 2010, a start and end month, and a
-    traded-value floor; size from the index tier, no market-cap cutoff. Prices
-    are NSE's own (src/loaders/nse_long.py), membership each index's own point-in-
-    time timeline (src/engine/index_universe.py). The controls live in the
+    Any index from Jan 2020, a start and end month, and a traded-value floor.
+    Prices are the committed store's (src/loaders/nse_long.py), membership each
+    index's own point-in-time timeline (src/engine/index_universe.py). The controls live in the
     settings form (_settings_form) since 9 Oct 2026, so nothing runs until Apply.
     """
     from src.engine import index_universe as iu
@@ -161,12 +155,7 @@ def _history_inputs(rank_df: pd.DataFrame, choice: dict, bounds: dict) -> dict |
         start = first
     if start > end:
         kit.note(f"No month to test yet: {iu.INDICES[key]}'s point-in-time list begins {first.strftime('%b %Y')}.",
-                 "A history test needs who was in the index on each date. That record starts with the "
-                 "10 Nov 2026 snapshot; scoring 2010-26 on today's list instead flatters momentum badly "
-                 "(measured: the top-minus-bottom spread averaged -0.76 pts a month on today's list "
-                 "against +0.31 for Kenneth French's survivorship-free factor). The test opens one "
-                 "completed month at a time from December 2026, or earlier once the S&P change logs "
-                 "extend the list back.")
+                 "A history test needs who was in the index on each date. Choose a later end month.")
         return None
     floor = float(choice["floor"] or 0.0)
 
@@ -177,10 +166,9 @@ def _history_inputs(rank_df: pd.DataFrame, choice: dict, bounds: dict) -> dict |
     cols = sorted(iu.ever_members(membership) & set(close.columns))
     frame = close.loc[:cut, cols]
 
-    # Industry for the cap: the current lists, then TradingView mapped to NSE's
-    # names, then data/reference/historical_industries.csv (NSE's sector for the
-    # names that left before today's lists, looked up 3 Oct 2026). A stock
-    # nothing places is its own group, not one shared "Other" the cap would squeeze.
+    # Sector for the cap: the current list, then the month-end lists and
+    # data/sector_history.csv for the names that have left. A stock nothing
+    # places is its own group, not one shared "Other" the cap would squeeze.
     sec = rank_df.set_index("Symbol")["Industry"].to_dict() if "Industry" in rank_df.columns else {}
     sec.update(former_members.industry_for([c for c in cols if c not in sec]))
     past = _historical_industries()
@@ -301,15 +289,14 @@ def _settings_form(weights: tuple[float, ...], liquidity_floor_cr: float,
                 "Within this % of its all-time high (blank = no rule)", min_value=0.5,
                 max_value=95.0, value=None, step=0.5, key="bt_ath_off", placeholder="no rule",
                 help="All-time high = the highest close on file up to each signal date: since "
-                     "2008 on History, since the Personal price history begins on Live.")
+                     "2008 on History; on Live, since the price history shown in the Tested line.")
             exit_ath = k_col.number_input(
                 "Within this % of its all-time high ", min_value=0.5, max_value=95.0, value=None,
                 step=0.5, key="bt_exit_ath", placeholder="same as buy")
             ath_years = st.number_input(
                 "All-time-high rule: years of prices on file before it applies", min_value=0.0,
                 max_value=30.0, value=3.0, step=0.5, key="bt_ath_years",
-                help="The price history starts on a fixed date (History: Jan 2008; Live: Sep "
-                     "2016), so a stock trading before then may have its real peak earlier. "
+                help="The price history starts on a fixed date (shown in the Tested line), so a stock trading before then may have its real peak earlier. "
                      "Such a stock is held to the all-time-high rule only after this many years "
                      "of prices on file; until then the 52-week rule decides alone. A stock that "
                      "listed after the history starts is held to it from the first day.")
@@ -353,7 +340,7 @@ def _backtest_body(
     membership: dict | None = None,
     history_start: pd.Timestamp | None = None,
 ) -> None:
-    """Fragment: reruns only when backtest-tab widgets change, not on every global rerun.
+    """The page head and its two tabs.
 
     Two tabs (owner, 2026-10-03): the live system's recent months, and the
     history from 2010. Lazy: only the open tab runs its backtest.
@@ -371,6 +358,8 @@ def _backtest_body(
         _backtest_tab(rank_df, adj_close, stock_cap, sector_cap, weights, liquidity_floor_cr,
                       traded_value, months, membership, history_start,
                       history_mode=history_mode, actions=actions)
+    # Here, not at the end of a tab: a tab has several early ways out.
+    page_footer(rank_df)
 
 
 def _backtest_tab(
@@ -413,10 +402,6 @@ def _backtest_tab(
     # dropped need prices too, or the pool is only the survivors.
     # The exploratory backtest may replace adj_close with an alternate price basis below.
     membership = membership if membership is not None else load_history_or_none()
-    # Prices as NSE published them (loaders/nse_prices.py): a past month ranks
-    # on what was known then, not on a vendor's later restatement. Where the
-    # file does not reach back far enough, the long Personal (Screener) history stands.
-    _nse, _nse_info = None, {}   # Paresh's NSE basis; one price basis here
     if history:
         adj_close, _events = history["close"], []
         membership, months = history["membership"], history["months"]
@@ -429,16 +414,6 @@ def _backtest_tab(
             f"{history['name']}, point in time · Prices: {price_basis} · file built "
             f"{_day(history.get('built'))}, last session {_day(history.get('last_session'))}."
         )
-    elif _nse is not None:
-        adj_close, _events = _nse, []
-        # NSE's file runs to the latest session, often a day ahead of the long Screener history
-        # (on the 1st its first session of the month is already in). Months are counted back
-        # from the frame's end, so a month that has just closed needs one more in the window.
-        if history_start is not None:
-            months = max(months, int((pd.Period(adj_close.index[-1], freq="M")
-                                      - pd.Period(history_start, freq="M")).n))
-        price_basis = "Yahoo Finance closes, adjusted for splits and recorded spin-offs, dividends reinvested"
-        kit.caption(f"Prices: {price_basis}.")
     else:
         adj_close = former_members.with_former_members(adj_close, membership)
         _events = load_events()
@@ -463,11 +438,11 @@ def _backtest_tab(
         else {}
     )
     if history and history["unlabelled"]:
-        kit.caption(f"{history['unlabelled']} of these stocks have no industry on record (mostly ones "
-                    "that left before today's lists); each counts as its own group for the industry cap.")
+        kit.caption(f"{history['unlabelled']} of these stocks have no sector on record (mostly ones "
+                    "that left before today's lists); each counts as its own group for the sector cap.")
     if sec_map and not history:
-        # The sector cap needs an industry for every name it can hold, and the
-        # index files only label the current members.
+        # The sector cap needs a sector for every name it can hold, and the
+        # index file only labels the current members.
         sec_map.update(former_members.industry_for([c for c in adj_close.columns if c not in sec_map]))
 
     # One backtest computes at a time across the whole server (compute_gate,
@@ -542,7 +517,7 @@ def _backtest_tab(
         from src.loaders.price_source import display_name as _display
 
         _ranked_on = str(_m.snapshot().get("facts", {}).get("price_source") or "")
-        # In history mode the long NSE file is the history: nothing to explain.
+        # In history mode the long file is the history: nothing to explain.
         if _ranked_on and _ranked_on != "yahoo" and not history:
             st.caption(
                 f"Long price history used: {_display(_ranked_on)} does not yet "
@@ -572,7 +547,7 @@ def _backtest_tab(
         f"<span>Holdings <b>{bt_n}</b></span><span>Rebalance <b>{_rebal_txt}</b></span>"
         f"<span>Weighting <b>{html.escape(bt_weight.lower())}</b></span>"
         f"<span>Rule <b>{'six-monthly reset, winners run to 15%' if rule == 'live' else 'reset every rebalance'}</b></span>"
-        f"<span>Costs <b>{cost_drag_bps:.0f} bps</b> a round trip</span>"
+        f"<span>Costs <b>{cost_drag_bps:g} bps</b> a round trip</span>"
         f"<span>Keep while in top <b>{keep_rank}</b></span>"
         f"<span>Buy above <b>{ema_period}D EMA</b></span>"
         f"<span>Buy within <b>{(1 - high_pct):.1%}</b> of 52W high</span>"
@@ -648,7 +623,7 @@ def _backtest_tab(
     # MAR to estimate a downside deviation. Printing a bare "nan" beside a
     # formatted ratio reads like a bug, so say nothing and n/a respectively.
     sharpe_se_txt = f" \u00b1{_se:.2f}" if math.isfinite(_se) else ""
-    sortino_txt = f"{_sortino:.2f}" if math.isfinite(_sortino) else "n/a"
+    sortino_txt = _fmt.signed(_sortino, 2, plus=False) if math.isfinite(_sortino) else "n/a"
 
     # One strip of six, a line under each figure, as on Portfolio. The costs
     # and the window are in the Tested line above; the risk-free rate and how
@@ -669,11 +644,11 @@ def _backtest_tab(
                     f"{bench_name} {_fmt.pct(stats['bench_return'])}", _tone(stats["alpha"])),
         # Its basis on the tile (audit F69): daily returns, annualised, over the
         # risk-free rate the engine uses.
-        kit.Reading("Sharpe", f"{stats['sharpe']:.2f}",
+        kit.Reading("Sharpe", _fmt.signed(stats["sharpe"], 2, plus=False),
                     f"daily, annualised, over {RISK_FREE_RATE:.1%} · "
                     + (f"{sharpe_se_txt.strip()} · " if sharpe_se_txt else "") + f"Sortino {sortino_txt}"),
         kit.Reading("Max drawdown", _fmt.pct(stats['max_drawdown']),
-                    f"Calmar {stats['calmar']:.2f}" if _yrs >= 1 else "peak to trough",
+                    f"Calmar {_fmt.signed(stats['calmar'], 2, plus=False)}" if _yrs >= 1 else "peak to trough",
                     "down" if stats["max_drawdown"] < 0 else ""),
         kit.Reading("Months ahead of index", f"{stats.get('beat_rate', 0):.0%}",
                     f"{stats['win_rate']:.0%} up · turnover {stats['avg_turnover']:.0f}%",
@@ -719,7 +694,7 @@ def _backtest_tab(
                 weight_method=bt_weight, cost_bps=cost_drag_bps,
                 stock_cap=stock_cap, sector_cap=sector_cap, weights=tuple(active_weights),
                 liquidity_floor_cr=float(liquidity_floor_cr or 0.0), price_basis=price_basis,
-                has_industry_map=bool(sec_map), stats=stats,
+                has_industry_map=bool(sec_map), stats={**stats, **bt_res.get("weighting", {})},
                 ema_period=int(ema_period), high_pct=high_pct, ath_pct=ath_pct,
                 ath_min_years=float(ath_min_years), score_method=score_method,
                 exit_ema_period=exit_rules["exit_ema_period"],
@@ -823,31 +798,18 @@ def _backtest_tab(
                         wins = closed_only[closed_only["Return %"] > 0]
                         losses = closed_only[closed_only["Return %"] < 0]
                         win_rate_pct = (len(wins) / n_closed * 100) if n_closed > 0 else 0.0
-                        avg_win = (wins["Return %"].mean() * 100) if not wins.empty else 0.0
-                        avg_loss = (
-                            (losses["Return %"].mean() * 100) if not losses.empty else 0.0
-                        )
-                        tot_gain = wins["Return %"].sum() if not wins.empty else 0.0
-                        tot_loss = (
-                            abs(losses["Return %"].sum()) if not losses.empty else 0.001
-                        )
-                        profit_factor = (tot_gain / tot_loss) if tot_loss > 0 else 0.0
-                        best_tr = (
-                            (closed_only["Return %"].max() * 100)
-                            if not closed_only.empty
-                            else 0.0
-                        )
-                        worst_tr = (
-                            (closed_only["Return %"].min() * 100)
-                            if not closed_only.empty
-                            else 0.0
-                        )
+                        # A dash where there is nothing to average or divide by:
+                        # the mean of no trades is NaN, which _fmt.pct prints as "—".
+                        avg_win, avg_loss = wins["Return %"].mean(), losses["Return %"].mean()
+                        tot_loss = abs(losses["Return %"].sum())
+                        factor_txt = f"{wins['Return %'].sum() / tot_loss:.2f}×" if tot_loss > 0 else "—"
+                        best_tr, worst_tr = closed_only["Return %"].max(), closed_only["Return %"].min()
 
                         kit.readings([
                             kit.Reading("Closed trades", f"{n_closed}", f"{win_rate_pct:.1f}% of them won"),
-                            kit.Reading("Profit factor", f"{profit_factor:.2f}×", "total gains ÷ total losses"),
-                            kit.Reading("Average win / loss", f"+{avg_win:.1f}% / {avg_loss:.1f}%", ""),
-                            kit.Reading("Best / worst", f"+{best_tr:.1f}% / {worst_tr:.1f}%", ""),
+                            kit.Reading("Profit factor", factor_txt, "total gains ÷ total losses"),
+                            kit.Reading("Average win / loss", f"{_fmt.pct(avg_win)} / {_fmt.pct(avg_loss)}", ""),
+                            kit.Reading("Best / worst", f"{_fmt.pct(best_tr)} / {_fmt.pct(worst_tr)}", ""),
                         ], "Closed trades")
 
                     tf1, tf2 = st.columns([1.5, 1], vertical_alignment="center")
@@ -965,7 +927,7 @@ def _backtest_tab(
             "**Fill-to-fill accounting**: every period runs from one fill to the next, which is why a period's end date is the following "
             "period's start date. Each stock's realised return is exactly its exit fill divided by its entry fill, and the per-period "
             "strategy return is those same fills weighted — the tradebook and the equity curve are one calculation, not two.\n\n"
-            f"**Transaction Cost Drag**: Deducts **{cost_drag_bps:.0f} bps a round trip**, charged on one-way turnover (selling one unit and buying another costs it once), reflecting STT, Exchange fees, GST, Stamp duty and slippage.\n\n"
+            f"**Transaction Cost Drag**: Deducts **{cost_drag_bps:g} bps a round trip**, charged on one-way turnover (selling one unit and buying another costs it once), covering the bid-ask spread, SEC and FINRA fees on sales and market impact.\n\n"
             f"**Rank Persistence Buffer**: Top **{keep_rank}** buffer zone prevents unnecessary trading when stocks oscillate around the rank threshold.\n\n"
             f"**Ratios**: Sharpe is the annualised mean daily return less a **{_rf:.1%}** risk-free rate, over "
             "annualised volatility, ± one standard error; Sortino divides the same excess by the downside "
@@ -974,12 +936,6 @@ def _backtest_tab(
             "it is not an observed annual return. Calmar is the annualised return over the max drawdown (the largest fall from a peak), "
             "shown for a year or more. Turnover is the average per rebalance."
         )
-
-    render_data_quality_footer(
-        total_stocks=len(rank_df),
-        gap_count=gap_count(rank_df),
-        short_count=int((rank_df.get("Short History", pd.Series()) == "Yes").sum()),
-    )
 
 
 # The parameter sweep was removed from this page (owner, 9 Oct 2026): it is

@@ -1,5 +1,5 @@
 """
-Reusable UI Components and Widgets for NSE Momentum Dashboard.
+Reusable UI Components and Widgets for the US Momentum Terminal.
 Inspired by Investrack, Stockin.id, and Tickerboom financial terminal designs.
 """
 from src.ui.tokens import C
@@ -53,6 +53,21 @@ def to_bool_mask(values: "pd.Series | None") -> pd.Series:
     )
 
 
+BOOK_SIZE = 20   # the holdings the model book needs to fill
+
+
+def passes_filters(rank_df: pd.DataFrame) -> pd.Series:
+    """The stocks the strategy may hold: above the 50-day EMA, within 20% of the
+    52-week high, and not held in place by an agreed takeover (filters.pinned_by_deal)."""
+    ok = pd.Series(True, index=rank_df.index, dtype=bool)
+    for col in ("Above 50 EMA", "Near 52W High"):
+        if col in rank_df.columns:
+            ok &= to_bool_mask(rank_df[col])
+    if "Deal Pinned" in rank_df.columns:
+        ok &= ~to_bool_mask(rank_df["Deal Pinned"])
+    return ok
+
+
 def compute_signals(rank_df: pd.DataFrame) -> list[SignalAlert]:
     """The Screener's signal chips: only what no other line on the page says.
 
@@ -62,26 +77,14 @@ def compute_signals(rank_df: pd.DataFrame) -> list[SignalAlert]:
     signals: list[SignalAlert] = []
 
     # Qualified count check (Safely parse boolean or string icons)
-    ab_ema = (
-        to_bool_mask(rank_df["Above 50 EMA"])
-        if "Above 50 EMA" in rank_df.columns
-        else pd.Series(True, index=rank_df.index)
-    )
-    nr_hi = (
-        to_bool_mask(rank_df["Near 52W High"])
-        if "Near 52W High" in rank_df.columns
-        else pd.Series(True, index=rank_df.index)
-    )
     rk_col = rank_df.get(
         "Composite Rank", rank_df.get("Rank", pd.Series(1, index=rank_df.index))
     )
     # Force native, index-aligned boolean masks. Pandas 3 / PyArrow-backed
     # columns can otherwise produce mixed-dtype logical operations at runtime.
-    ab_ema = pd.Series(ab_ema, index=rank_df.index, dtype="bool")
-    nr_hi = pd.Series(nr_hi, index=rank_df.index, dtype="bool")
     has_rank = pd.Series(rk_col.notna(), index=rank_df.index, dtype="bool")
-    qualified = rank_df[ab_ema & nr_hi & has_rank]
-    if len(qualified) < 15:
+    qualified = rank_df[passes_filters(rank_df) & has_rank]
+    if len(qualified) < BOOK_SIZE:
         signals.append(
             SignalAlert(
                 icon="⚠️",
@@ -388,7 +391,7 @@ def render_header_kpi_bar(
                       vertical_alignment="center", gap="small", wrap=False):
         # The brand is the way home: a page link to the Dashboard, so it opens
         # in place like every other page link (and clears ?stock=). Named
-        # exactly "Paresh Patel", as the owner asked.
+        # exactly as the site is, as the owner asked.
         if nav_pages:
             with st.container(key="app_brand", width="content"):
                 st.page_link(nav_pages[0], label=SITE_NAME)
@@ -613,9 +616,8 @@ def data_freshness() -> list[dict]:
                 "date": _d,
                 "behind": 0,
                 "is_today": _d == ny_today(),
-                # Not a fault and must not render as one. The vendor publishes
-                # an Indian session over roughly a day and a half; waiting for
-                # it is the correct behaviour, and an amber chip here would
+                # Not a fault and must not render as one. The vendor may publish
+                # a session in parts; waiting for the rest is the correct behaviour, and an amber chip here would
                 # train the reader to ignore the ones that do mean something.
                 "stale": False,
                 "coverage": cov or None,
@@ -778,6 +780,16 @@ def gap_count(rank_df: pd.DataFrame) -> int:
     if col is None:
         return 0
     return int(col.astype(str).str.contains("🔴", regex=False).sum())
+
+
+def page_footer(rank_df: pd.DataFrame) -> None:
+    """The footer for a page over the ranking. Call it on every way out of a
+    page, an early return included, or that state ends without one."""
+    render_data_quality_footer(
+        total_stocks=len(rank_df),
+        gap_count=gap_count(rank_df),
+        short_count=int((rank_df.get("Short History", pd.Series()) == "Yes").sum()),
+    )
 
 
 def render_data_quality_footer(
