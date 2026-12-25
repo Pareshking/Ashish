@@ -1652,3 +1652,28 @@ own history; the store's PARA is another company. The base book, before and afte
 that change: 13.46% to 13.47%, 13.27% to 13.23%, 12.01% to 12.11%, 12.78% to 12.79%
 a year at offsets 0, 5, 10, 15; drawdowns unchanged. (Years counted by calendar days,
 so the "before" differs by up to 0.03 from the table.)
+
+## Stage 7: stocks pinned by a cash deal (written 25 Dec 2026, before any return was computed)
+
+Why. AES was in the live book from its announced $15.00 cash buyout to the day it
+closed: a small steady rise divided by almost no volatility is a high score. Owner
+(25 Dec): "Need to have solution for such cases".
+
+Rule P. At a signal, a stock is not eligible (not bought, and sold if held) when the
+annualised standard deviation of its last 42 daily returns (closes with dividends,
+sample deviation x sqrt 252) is below 5%. Data to the signal's close only. Scores and
+the pool they are standardised over do not change.
+
+How the numbers were chosen: on identification alone, over 96,264 S&P 500
+member-months, Dec 2010 - Dec 2026. Below 5% on 42 sessions there are 141, in 47
+names; every one but Kellanova's and PTC's left the index's prices within 400 days or
+was in a known deal, and Kellanova was awaiting Mars. The owner's suggestions, tested the same way: a floor of
+12% on 63 sessions flags 1,626 months of 212 ordinary companies (10%: 299 months, 91
+companies); a 3-month return of 5% is met by 39 of 143 deal months, so it misses them.
+
+Test. Rule P on and off, base configuration, 10 bps, four start offsets, 2011 to the last
+complete month. This is a defect repair, not a search for return: it is adopted unless
+the mean yearly return falls by more than 0.5 points or the mean maximum drawdown is
+more than 2 points deeper. One rule, one threshold, one run.
+
+If adopted it applies from the 31 Dec 2026 signal; frozen months are not restated.
