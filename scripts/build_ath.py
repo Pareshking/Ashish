@@ -3,9 +3,14 @@
   python scripts/build_ath.py          # nightly: the store's highs, and the file's from before the store
   python scripts/build_ath.py --full   # ask Yahoo again for every high from before the store
 
+An all-time high is the highest daily CLOSE (owner, 25 Dec 2026), split-adjusted
+and not dividend-adjusted, with data/price_corrections.csv applied. It was the
+highest intraday high before.
+
 Yahoo is asked once for each symbol's high from before the store (PreStore, the
-day it was asked): RIG, back in the list in Dec 2026, showed 163.00 (May 2008,
-the store's own high) against 187.98 on 26 Nov 2007. Corrected is the product of
+day it was asked): RIG, back in the list in Dec 2026, showed the store's own
+high of May 2008 and not the higher one of Nov 2007. A row without the mark is
+not carried. Corrected is the product of
 the data/price_corrections.csv factors already in ATH.
 """
 
@@ -26,19 +31,17 @@ from src.loaders import price_store as ps  # noqa: E402
 
 def from_store(long: pd.DataFrame | None = None) -> pd.DataFrame:
     long = ps.read_long() if long is None else long
-    # Rows with no intraday high are skipped: the CRSP-derived rows of 25 former
-    # members imported from github:Johnbrick123/sp500-data carry closes only, and
-    # a symbol with no high at all made idxmax raise, which stopped every nightly
-    # run from 11 Nov 2026 before its commit step.
-    long = long[long["High"].notna()]
-    i = long.groupby("Symbol", observed=True)["High"].idxmax()
-    best = long.loc[i, ["Symbol", "High", "Date"]].rename(columns={"High": "ATH", "Date": "ATHDate"})
+    # An all-empty column makes idxmax raise, which stopped every nightly run from
+    # 11 Nov 2026 before its commit step (the High of 25 former members, then).
+    long = long[long["Close"].notna()]
+    i = long.groupby("Symbol", observed=True)["Close"].idxmax()
+    best = long.loc[i, ["Symbol", "Close", "Date"]].rename(columns={"Close": "ATH", "Date": "ATHDate"})
     best["AsOf"] = long["Date"].max()
     return best.reset_index(drop=True)
 
 
 def from_yahoo_full(symbols: list[str], first: pd.Series) -> pd.DataFrame:
-    """Each symbol's highest high from before its ``first`` stored session (ATH
+    """Each symbol's highest close from before its ``first`` stored session (ATH
     empty when there is none). Later highs are the store's: Yahoo's carry the
     events data/price_corrections.csv mends."""
     from scripts.sync_prices import CHUNK, _download
@@ -46,7 +49,7 @@ def from_yahoo_full(symbols: list[str], first: pd.Series) -> pd.DataFrame:
     rows = []
     for i in range(0, len(symbols), CHUNK):
         raw = _download(symbols[i:i + CHUNK], None)
-        hi = raw["High"]
+        hi = raw["Close"]              # split-adjusted only: _download asks for auto_adjust=False
         hi.index = pd.to_datetime(hi.index).tz_localize(None)
         for s in hi.columns:
             h = hi[s].dropna()
@@ -67,7 +70,7 @@ def combine(a: pd.DataFrame, b: pd.DataFrame) -> pd.DataFrame:
 
 def corrected(base: pd.DataFrame, events: pd.DataFrame) -> pd.DataFrame:
     """Highs from before the store on the corrected basis its prices are read on
-    (FHN's of 2004 stood above eight later stock dividends: 46.47, not 40.53).
+    (FHN's of 2004 ignored eight later stock dividends, about 13%).
     The factor in the number is kept beside it, so it is applied once."""
     b = base.copy()
     had = b["Corrected"].fillna(1.0) if "Corrected" in b else 1.0
@@ -83,7 +86,7 @@ def carried(base: pd.DataFrame, first: pd.Series, actions: pd.DataFrame,
     the symbol's first stored session, restated for splits since the file was
     written. A high inside the store comes from the store, which Yahoo restates
     on a split; carrying the old number kept SNDK at 2354.39 after its 8-for-1
-    split of 20 Nov 2026, eight times its high. ``unapplied``: splits Yahoo
+    split of 20 Nov 2026, eight times its high then. ``unapplied``: splits Yahoo
     recorded without adjusting its prices (scripts/sync_prices.py)."""
     b = base.copy()
     start = b["Symbol"].map(first)
@@ -115,6 +118,7 @@ def main(argv=None) -> int:
     first = long.groupby("Symbol", observed=True)["Date"].min()
     base = ath_loader.load_ath_snapshot()
     asked = base.set_index("Symbol")["PreStore"].dropna() if "PreStore" in base else pd.Series(dtype=str)
+    base = base[base["Symbol"].isin(asked.index)]
     if len(base):
         base = carried(base, first, ps.read_actions(), unapplied_splits())
     todo = syms if args.full else [s for s in syms if s not in asked.index]

@@ -3,21 +3,22 @@ import pandas as pd
 from scripts import build_ath
 
 
-def test_a_symbol_with_no_highs_does_not_stop_the_nightly(monkeypatch):
-    # CRSP-derived former-member rows carry closes only (High NaN); idxmax over
-    # an all-NaN group raised and stopped every nightly run from 11 Nov 2026.
+def test_the_high_is_the_highest_close_and_an_empty_symbol_does_not_stop_the_nightly(monkeypatch):
+    # Closes, not intraday highs (owner, 25 Dec 2026). idxmax over an all-NaN
+    # group raised and stopped every nightly run from 11 Nov 2026.
     long = pd.DataFrame({
-        "Date": pd.to_datetime(["2026-11-10", "2026-11-11", "2010-01-04", "2010-01-05"]),
-        "Symbol": ["AAA", "AAA", "OLD", "OLD"],
-        "High": [10.0, 12.0, float("nan"), float("nan")],
-        "Low": [9.0, 11.0, float("nan"), float("nan")],
-        "Close": [9.5, 11.5, 20.0, 21.0],
-        "Volume": [1, 1, 1, 1],
+        "Date": pd.to_datetime(["2026-11-10", "2026-11-11", "2010-01-04", "2010-01-05", "2010-01-05"]),
+        "Symbol": ["AAA", "AAA", "OLD", "OLD", "NONE"],
+        "High": [13.0, 12.0, float("nan"), float("nan"), 5.0],
+        "Low": [9.0, 11.0, float("nan"), float("nan"), 4.0],
+        "Close": [9.5, 11.5, 20.0, 21.0, float("nan")],
+        "Volume": [1, 1, 1, 1, 1],
     })
     monkeypatch.setattr(build_ath.ps, "read_long", lambda: long)
     out = build_ath.from_store()
-    assert out["Symbol"].tolist() == ["AAA"]
-    assert out["ATH"].tolist() == [12.0]
+    assert out["Symbol"].tolist() == ["AAA", "OLD"]
+    assert out["ATH"].tolist() == [11.5, 21.0]
+    assert out["ATHDate"].dt.day.tolist() == [11, 5]
 
 
 def test_a_high_from_before_a_split_does_not_survive_it():
@@ -44,7 +45,7 @@ def test_highs_from_before_the_store_are_asked_for_once_and_corrected_once(monke
     # RIG came back to the list with only the store's own high (163.00 against
     # 187.98 in 2007); FHN's of 2004 ignored eight later stock dividends.
     days = pd.to_datetime(["2008-01-02", "2026-12-24"])
-    long = pd.concat([pd.DataFrame({"Date": days, "Symbol": s, "High": [10.0, 12.0]}) for s in ("RIG", "FHN")])
+    long = pd.concat([pd.DataFrame({"Date": days, "Symbol": s, "High": 50.0, "Close": [10.0, 12.0]}) for s in ("RIG", "FHN")])
     f, uni = tmp_path / "ath.csv", tmp_path / "data"
     uni.mkdir()
     (uni / "universe.csv").write_text("Yahoo\nRIG\nFHN\n")
@@ -61,7 +62,7 @@ def test_highs_from_before_the_store_are_asked_for_once_and_corrected_once(monke
     def download(tickers, start):
         asked.append(list(tickers))
         i = pd.to_datetime(["2004-03-05", "2007-11-26", "2026-12-24"])
-        return pd.concat({"High": pd.DataFrame({"RIG": [90.0, 188.0, 999.0], "FHN": [40.0, 30.0, 12.0]}, index=i)[tickers]}, axis=1)
+        return pd.concat({"High": pd.DataFrame(5000.0, index=i, columns=tickers), "Close": pd.DataFrame({"RIG": [90.0, 188.0, 999.0], "FHN": [40.0, 30.0, 12.0]}, index=i)[tickers]}, axis=1)
     from scripts import sync_prices
     monkeypatch.setattr(sync_prices, "_download", download)
     for _ in range(2):
