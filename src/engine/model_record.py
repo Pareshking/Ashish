@@ -8,6 +8,7 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
+from src.engine.index_universe import ever_members
 from src.engine.backtester import run_backtest
 from src.engine.corporate_actions import load_events
 from src.engine.extra_universe import SYSTEM_750
@@ -152,6 +153,11 @@ def record_run_uncached(adj_close: pd.DataFrame, benchmark_close: pd.Series | No
     # held and has since dropped must have prices (loaders/former_members.py).
     membership = membership_for(system)
     prices = former_members.with_former_members(adj_close, membership)
+    # Signals before members_only_scoring_from score the whole frame, so stocks of
+    # another index a reader chose to rank must not be in it (25 Dec 2026).
+    ever = ever_members(membership)
+    if ever and not set(prices.columns) <= ever:
+        prices = prices[[c for c in prices.columns if c in ever]]
     # The strategy and benchmark are one comparison. Never let one side run
     # past the other side's latest completed close.
     prices, benchmark_close = _align_benchmark_to_price_as_of(prices, benchmark_close)

@@ -25,6 +25,8 @@ they left the Actions counts one short of the book (AES, Dec 2026).
 """
 from __future__ import annotations
 
+import re
+
 from dataclasses import dataclass
 
 import numpy as np
@@ -261,23 +263,38 @@ def _tightness(row, rules: Rules) -> float:
     return min(t[0] for t in rooms) if rooms else 9.0
 
 
-def parse_holdings(text: str) -> list[tuple[str, float | None]]:
-    """Symbols with an optional buy price: "NVDA 126.5, BRK.B@340, V".
+_THOUSANDS = re.compile(r"(?<![\d.,])\d{1,3}(?:,\d{3})+(?![\d,])")
+_HOLDING = re.compile(r"([A-Za-z][A-Za-z0-9&./_-]{0,19})(?:\s*[@:]\s*[$]?\s*|\s+[$]?\s*)?"
+                      r"((?<=[@:$\s])[0-9]+(?:\.[0-9]+)?)?(?=\s|$)\s*")
 
-    A share class may be written BRK.B, BRK/B or BRK-B; the site's prices use
-    Yahoo's hyphen, so the first two are rewritten to it.
+
+def read_holdings(text: str) -> tuple[list[tuple[str, float | None]], list[str]]:
+    """(holdings, the parts that could not be read) of "NVDA 126.5, BRK.B@340, V".
+
+    Entries are separated by commas, semicolons, new lines or only spaces; a
+    price may carry thousands commas ("NVR 7,234.50"). A share class may be
+    written BRK.B, BRK/B or BRK-B; the site's prices use Yahoo's hyphen, so the
+    first two are rewritten to it. A stock written twice keeps its first entry.
     """
-    import re
-
     out: list[tuple[str, float | None]] = []
+    unread: list[str] = []
     seen = set()
-    for part in re.split(r"[,;\n]+", str(text or "")):
-        m = re.match(r"\s*([A-Za-z0-9&./_-]{1,20})\s*(?:[@:\s]\s*[$]?\s*([0-9]+(?:\.[0-9]+)?))?\s*$", part)
-        if not m:
+    joined = _THOUSANDS.sub(lambda m: m.group().replace(",", ""), str(text or ""))
+    for part in filter(None, (p.strip() for p in re.split(r"[,;\n]+", joined))):
+        found, at = [], 0
+        while at < len(part) and (m := _HOLDING.match(part, at)):
+            found.append(m)
+            at = m.end()
+        if at < len(part):
+            unread.append(part)
             continue
-        sym = re.sub(r"[./]", "-", m.group(1).upper())
-        if sym in seen:
-            continue
-        seen.add(sym)
-        out.append((sym, float(m.group(2)) if m.group(2) else None))
-    return out[:200]
+        for m in found:
+            sym = re.sub(r"[./]", "-", m.group(1).upper())
+            if sym not in seen:
+                seen.add(sym)
+                out.append((sym, float(m.group(2)) if m.group(2) else None))
+    return out[:200], unread
+
+
+def parse_holdings(text: str) -> list[tuple[str, float | None]]:
+    return read_holdings(text)[0]

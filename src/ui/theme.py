@@ -1443,10 +1443,13 @@ def inject_custom_css() -> None:
             [data-baseweb="tag"] [role="presentation"], [data-baseweb="tag"] span[aria-hidden] {
                 padding: 10px; margin: -10px -6px -10px 0;
             }
-            [data-testid="stTooltipIcon"] { padding: 12px; margin: -12px; }
+            /* Help icons of a widget only: a button with a tooltip has the same
+               parts and was squeezed to 44px. */
+            [data-testid="stWidgetLabel"] [data-testid="stTooltipIcon"] { padding: 12px; margin: -12px; }
             /* The clickable element is the button inside the icon, 16px
                square on its own (design audit, 8 Nov 2026). */
-            [data-testid="stTooltipHoverTarget"], [data-testid="stTooltipHoverTarget"] button {
+            [data-testid="stWidgetLabel"] [data-testid="stTooltipHoverTarget"],
+            [data-testid="stWidgetLabel"] [data-testid="stTooltipHoverTarget"] button {
                 display: inline-flex; align-items: center; justify-content: center;
                 min-width: 44px !important; min-height: 44px !important; margin: -14px;
             }
@@ -2114,6 +2117,9 @@ function sortValue(text) {
 """
 
 
+_LEADING_ZERO_DAY = re.compile(r"\b0(?=\d [A-Z][a-z]{2} \d{4}\b)")
+
+
 def render_saas_table(
     df: pd.DataFrame,
     max_height: int | None = None,
@@ -2196,6 +2202,8 @@ def render_saas_table(
         cells_html = []
         for col in df.columns:
             val = row[col]
+            if isinstance(val, str):
+                val = _LEADING_ZERO_DAY.sub("", val)      # "02 Jan 2026" reads "2 Jan 2026"
             c_str = str(col).upper()
             portfolio_sign_class = ""
             if variant == "portfolio" and c_str in {"P&L ($)", "P&L %", "DAY P&L ($)", "DAY P&L %",

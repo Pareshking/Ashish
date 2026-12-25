@@ -16,6 +16,7 @@ Order, top to bottom:
 
 from __future__ import annotations
 
+from src.engine.exit_watch import qualified_ranks
 from src.ui.tokens import C
 
 import html as _html
@@ -554,7 +555,7 @@ def _peer_rows(row: pd.Series, rank_df: pd.DataFrame) -> tuple[pd.DataFrame, pd.
 
 def _render_peers(row: pd.Series, rank_df: pd.DataFrame,
                   adj_close: pd.DataFrame | None = None) -> None:
-    peers, in_ind = _peer_rows(row, rank_df)
+    peers, in_ind = _peer_rows(row, rank_df.assign(**{"Qualified Rank": lambda d: d["Symbol"].map(qualified_ranks(rank_df))}))
     if len(peers) <= 1:
         return
     industry = str(row.get("Industry"))

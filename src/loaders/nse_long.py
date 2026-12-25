@@ -31,7 +31,7 @@ def _revision() -> str:
     stay the same when a split rewrites the history."""
     f = ps.files()
     parts = []
-    for p in [*f["years"], *f["months"], *f["days"], ps.ACTIONS_FILE, ps.CORRECTIONS_FILE,
+    for p in [*f["years"], *f["months"], *f["days"], *ps.symbol_files().values(), ps.ACTIONS_FILE, ps.CORRECTIONS_FILE,
               ps.ACTION_CORRECTIONS_FILE, ps.CLOSE_CORRECTIONS_FILE]:
         if os.path.exists(p):
             st_ = os.stat(p)

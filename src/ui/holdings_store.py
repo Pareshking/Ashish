@@ -46,7 +46,7 @@ def _bridge():
 
 
 def to_text(items: list[tuple[str, float | None]]) -> str:
-    return ",".join(s if p is None else f"{s}@{p:g}" for s, p in items)
+    return ",".join(s if p is None else f"{s}@{p:.12g}" for s, p in items)
 
 
 def sync() -> None:

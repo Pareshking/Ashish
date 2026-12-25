@@ -30,7 +30,7 @@ from src.engine.corporate_actions import load_events
 from src.engine.extra_universe import SYSTEM_750, SYSTEM_NAMES
 from src.loaders.indices_loader import get_sync_metadata
 from src.ui.components import age_phrase, data_freshness, gap_count, render_data_quality_footer
-from src.ui.widget_state import forget, remember, resolve
+from src.ui.widget_state import remember, resolve
 from src.ui.theme import render_saas_table
 from src.engine.momentum import MIN_OBSERVATIONS
 
@@ -141,8 +141,8 @@ def _section_data_sync(sync_meta: dict, tot_stk: int, engine_stocks: int) -> Non
     attempt_errors = sync_meta.get("last_attempt_errors") or {}
 
     sync_day, _, sync_time = str(last_sync).partition(", ")
-    # The stored string is "07 Nov 2026"; the site writes "7 Nov 2026" (F5).
-    _d = pd.to_datetime(sync_day, format="%d %b %Y", errors="coerce")
+    # Stored as 2026-11-07; the site writes "7 Nov 2026" (F5).
+    _d = pd.to_datetime(sync_day, format="mixed", errors="coerce")
     if pd.notna(_d):
         sync_day = f"{_d:%-d %b %Y}"
     tiles = [
@@ -273,15 +273,20 @@ def _section_momentum_signal() -> None:
         + f'</div><div class="cfg-wbar">{segs}</div>'
     )
 
-    if st.button("Reset to defaults", key="cfg_w_reset"):
-        # Write the mirror and DROP the widget's own state, so the sliders read
-        # the restored value on the next run. Writing the widget key instead is
-        # legal only above the widget, and was the shape that crashed the tab.
+    def _reset() -> None:
+        # Written, not dropped: the browser keeps its own copy of a slider and
+        # went on showing (and sent back) the old weights. A callback runs before
+        # the sliders are drawn, the only time their keys may be written.
         for _label, key, default in _WINDOWS:
+            st.session_state[key] = float(default)
             remember(key, float(default))
-            forget(key)
-        st.rerun()
+        st.session_state["_cfg_w_was_reset"] = True
 
+    st.button("Reset to defaults", key="cfg_w_reset", on_click=_reset)
+
+    # On the run right after Reset the values come from session state; a default as
+    # well would make Streamlit print a warning on the page.
+    was_reset = st.session_state.pop("_cfg_w_was_reset", False)
     wc = st.columns(5, vertical_alignment="top")
     for col, (label, key, default) in zip(wc, _WINDOWS):
         # Hand the widget an EXPLICIT value. Relying on session state alone is
@@ -293,7 +298,8 @@ def _section_momentum_signal() -> None:
         # correct in the same frame.
         shown = col.slider(
             label, min_value=0.0, max_value=1.0,
-            value=float(current[key]), step=0.05, key=key, help=_WINDOW_HELP[label],
+            step=0.05, key=key, help=_WINDOW_HELP[label],
+            **({} if was_reset else {"value": float(current[key])}),
         )
         # Record it where eviction cannot reach it, so navigating to another
         # section no longer reverts a reader's own weights to the defaults.

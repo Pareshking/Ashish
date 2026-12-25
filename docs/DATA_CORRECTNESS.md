@@ -3,7 +3,7 @@
 How the US data is sourced and checked, what was decided, and what is known
 not to be checked. Update with every change to a source or a rule.
 
-_Last updated: 2026-12-24_
+_Last updated: 2026-12-25_
 
 ## Sources
 
@@ -345,6 +345,13 @@ where served; MAC 2009 is not verified), except PARA's 0.1 (TODO B56).
 | CBSH 2017, 2019, 2022 | 5% stock dividends | 0.9524 | | +4.7 to +4.9 pts | - |
 | TR 2019, 2020 | 3% stock dividends | 0.9709 | | +2.9 to +3.0 pts | - |
 
+| ADEA 3 Oct 2022 | Xperi | 1.2565 | +17.1% | -6.8% | first close |
+| ALKS 16 Nov 2023 | Mural Oncology | 0.9840 | -1.4% | +0.2% | first close |
+| FLEX 3 Jan 2024 | Nextracker | 0.9653 | +4.0% | +7.7% | listed close |
+| SAFE 31 Mar 2023 | Star Holdings, and 0.16 for 1 | 0.5831 | -38.4% | +5.6% | when-issued close |
+| CBSH 2010, 2011, 2016 | 5% stock dividends | 0.9524 | | +4.8 to +4.9 pts | - |
+| TR 2010, 2011, 2012 | 3% stock dividends | 0.9709 | | +2.9 to +3.0 pts | - |
+
 "First close" days are a holder's: no price from before the date was found. LEN's
 is the least certain: Millrose first traded two weeks after the ex-date; its
 26.74 of 7 Feb instead of 21.94 would make the day +3.5%.
@@ -372,6 +379,54 @@ compared with Nasdaq.com over ten years, so events there before 2017 are
 unverified. No Tootsie Roll document was read for 2019 and 2020. Several filings were
 read as search summaries, not in full.
 
+**Not settled** (25 Dec 2026): ZBH 2022 (at most 0.3 pt), DOV 2018, APD 2016, CUBI 2020: no
+when-issued close or value found. EQT 2018 and WPC 2023 look right as stored. IP's dividends: a
+refetch without a price restatement would scale one twice (about 0.14 pt); a full restatement
+switches our correction off.
+
+## The S&P 500's lists checked against Wikipedia (25 Dec 2026, TODO B31)
+
+Every half-year end from June 2010 to Dec 2019 was compared with the last Wikipedia page
+revision before that close (20 dates, 10,059 name-dates after matching renamed tickers).
+
+| | Before | After |
+|---|---|---|
+| Dates that agree on every name | 4 | 13 |
+| Names on one list only | about 80 | 23 |
+
+It found two faults of ours.
+
+1. **A month-old list.** The importer dated each list on the calendar month-end. When that was a
+   weekend, the strategy's signal on the Friday still read the month before: 49 of 204 month-ends
+   had another list than they should. Lists are now dated on the month's last session. The S&P 400,
+   S&P 600 and combined timelines always were.
+2. **Two companies under one ticker.** The dataset files Allergan with Actavis (AGN), Chubb with ACE
+   (CB) and Johnson Controls with Tyco (JCI), so 2-3 members were missing from 2010 to Aug 2016, and
+   the stored prices are the other company's. They are now AGN-201503, CB-201601 and JCI-201609
+   (`data/membership_additions.csv`, `data/reused_tickers.csv`), without prices.
+
+The 23 left are changes where the two sources differ by days or weeks (June and Dec 2010, June
+2012, 2013 and 2015, Dec 2017). Ours looks right from the index changes as remembered; no S&P
+release was read. The other months between the half-years were not compared.
+
+**Effect, S&P 500 backtest, 2011 to Nov 2026, 10 bps, live rules, by start offset:**
+
+| Offset | Before | Lists dated right | With the three companies' prices (not in the store) |
+|---|---|---|---|
+| 0 (month-end) | 13.62% | 13.33% | 13.27% |
+| 5 | 13.47% | 13.47% | 13.54% |
+| 10 | 12.57% | 12.57% | 12.65% |
+| 15 | 12.80% | 12.80% | 12.83% |
+
+Maximum drawdowns are the same. The results in MOMENTUM_PREREG.md were run on the old lists.
+
+**The 2026 record is not restated.** The Feb, May and Oct 2026 lists keep their old dates, because
+frozen months never change. With the right ones March would read -5.75% (recorded -6.71%) and April
++13.93% (+13.55%); every other month is the same, and so is the book held now.
+
+**Safehold.** Yahoo's SAFE before 31 Mar 2023 is iStar's history (listed as STAR). The S&P 600 lists
+now read STAR on it, and the old Safehold is SAFE-202303, without prices.
+
 ## Decisions
 
 - **Universe: S&P 1500, one system** (owner, 10 Nov 2026).
@@ -380,6 +435,10 @@ read as search summaries, not in full.
   `data/prices/YYYY-MM.parquet`, the current month as one small file per session
   in `data/prices/daily/`. A night's commit therefore adds ~50 KB, not the
   current year's ~7.5 MB (measured: 200 symbols, 2005-2026, zstd, ×7.5).
+- **A restated symbol gets its own file** (25 Dec 2026), `data/prices/symbols/SYM.parquet`, which
+  supersedes its rows in the shared files up to that file's last session. Rewriting the shared files cost
+  about 90 MB an event. Rehearsed on a copy: five symbols, 16-127 KB each, no shared file rewritten, every
+  reader equal; a full read takes 3.9 s for 3.7 s.
 - **Split-adjusted closes are stored, dividend adjustment is computed** from the
   dividends table on load. Storing Yahoo's dividend-adjusted close would restate
   every year's file on every dividend. A split still restates the symbol's

@@ -138,8 +138,12 @@ def get_recent_hl_events(
     rank_df: pd.DataFrame,
     window: int = 252,
     lookback: int = 20,
+    closes: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
-    """Finds exact stocks hitting new highs or new lows with dates, CMP, and industry."""
+    """Finds exact stocks hitting new highs or new lows with dates, price, and industry.
+
+    ``prices_df`` (with dividends) decides what is a high; the price shown is that of
+    ``closes``, the one traded: with dividends it read up to 1.9% under the close."""
     if prices_df is None or prices_df.empty:
         return pd.DataFrame()
 
@@ -171,6 +175,7 @@ def get_recent_hl_events(
     )
 
     counts = new_extreme_counts(prices_df, window)
+    shown = prices_df if closes is None else closes.reindex(index=prices_df.index, columns=prices_df.columns)
     # The window the reader picked, not always 52 weeks.
     span = "52W" if window == 252 else f"{window}D"
     records: list[dict[str, Any]] = []
@@ -183,7 +188,7 @@ def get_recent_hl_events(
         h_series = sub_high.loc[dt]
         for sym in h_series[h_series].index:
             cmp_val = (
-                float(prices_df.loc[dt, sym]) if sym in prices_df.columns else np.nan
+                float(shown.at[dt, sym])
             )
             records.append(
                 {
@@ -202,7 +207,7 @@ def get_recent_hl_events(
         l_series = sub_low.loc[dt]
         for sym in l_series[l_series].index:
             cmp_val = (
-                float(prices_df.loc[dt, sym]) if sym in prices_df.columns else np.nan
+                float(shown.at[dt, sym])
             )
             records.append(
                 {

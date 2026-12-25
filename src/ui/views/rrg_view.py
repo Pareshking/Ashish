@@ -151,12 +151,13 @@ def compute_rrg_data(
         trail_r, trail_m = [], []
         ratio_series = d["ratio"].dropna()
         mom_series = d["mom"].dropna()
-        n_trail = min(tail_length, len(ratio_series) // step)
+        n_trail = min(tail_length, (len(ratio_series) - 1) // step)
         if n_trail > 0:
             for t_idx in range(-n_trail * step, 0, step):
+                # -1 is today's point, added below, so a tail of n steps starts n back from it.
                 if abs(t_idx) < len(ratio_series) and abs(t_idx) < len(mom_series):
-                    tr = 100 + ((ratio_series.iloc[t_idx] - r_mean) / r_std) * spread
-                    tm = 100 + ((mom_series.iloc[t_idx] - m_mean) / m_std) * spread
+                    tr = 100 + ((ratio_series.iloc[t_idx - 1] - r_mean) / r_std) * spread
+                    tm = 100 + ((mom_series.iloc[t_idx - 1] - m_mean) / m_std) * spread
                     trail_r.append(round(tr, 2))
                     trail_m.append(round(tm, 2))
             trail_r.append(round(ratio_z, 2))
@@ -286,7 +287,8 @@ def render_rrg_view(
             st.session_state[ms_key] = default_highlight
         else:
             valid_existing = [s for s in st.session_state[ms_key] if s in all_inds]
-            if not valid_existing and default_highlight:
+            # An empty choice is the reader's (Clear); a stale one is replaced.
+            if st.session_state[ms_key] and not valid_existing and default_highlight:
                 st.session_state[ms_key] = default_highlight
             else:
                 st.session_state[ms_key] = valid_existing

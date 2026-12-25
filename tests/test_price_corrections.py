@@ -125,6 +125,20 @@ def test_paramount_reads_its_own_prices():
     assert "SKYD" in members and "PARA" not in members
 
 
+def test_istar_and_the_safehold_it_absorbed_are_two_companies():
+    """Yahoo's SAFE before 31 Mar 2023 is iStar's history (listed as STAR), not Safehold's."""
+    from src.engine import index_universe as iu
+    from src.engine import membership as mem
+
+    for timeline in (iu.index_history("sp600"), mem.load_history()):
+        raw = mem.members_on(timeline, pd.Timestamp("2022-06-30"))
+        assert {"STAR", "SAFE-202303"} <= raw and "SAFE" not in raw
+        read = mem.members_on(timeline, pd.Timestamp("2022-06-30"), canonical=True)
+        assert {"SAFE", "SAFE-202303"} <= read and "STAR" not in read
+        after = mem.members_on(timeline, pd.Timestamp("2023-06-30"), canonical=True)
+        assert "SAFE" in after and "SAFE-202303" not in after
+
+
 def test_one_bad_close_is_replaced_on_that_day_only(store, monkeypatch, tmp_path):
     d, write = store
     f = tmp_path / "closes.csv"

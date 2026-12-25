@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import html
 
+from collections.abc import Callable
+
 import pandas as pd
 import streamlit as st
 
@@ -27,7 +29,7 @@ from src.engine.exit_watch import (
     Rules,
     assess,
     nearest_rule,
-    parse_holdings,
+    read_holdings,
     qualified_ranks,
 )
 from src.engine.actions import plan_rebalance
@@ -167,10 +169,16 @@ def _my_holdings(rank_df: pd.DataFrame,
 
 def _edit_holdings() -> None:
     def _save_text():
-        holdings_store.save(parse_holdings(st.session_state.get("xw_text", "")))
+        entries, unread = read_holdings(st.session_state.get("xw_text", ""))
+        # Nothing is saved over the old list until every entry can be read.
+        st.session_state["_xw_unread"] = unread
+        if not unread:
+            holdings_store.save(entries)
 
     current = holdings_store.to_text(holdings_store.items()).replace(",", ", ")
-    if st.session_state.get("_xw_shown") != current:
+    # Streamlit drops the box's text whenever the box is not drawn (Model book,
+    # another page); left empty, Save then deleted the list.
+    if "xw_text" not in st.session_state or st.session_state.get("_xw_shown") != current:
         st.session_state["xw_text"] = current
         st.session_state["_xw_shown"] = current
     with st.container(horizontal=True, vertical_alignment="bottom", key="xw_editbar"):
@@ -178,6 +186,9 @@ def _edit_holdings() -> None:
                       placeholder="Symbols with an optional buy price, e.g. AAPL 230.5, MSFT@410, NVDA",
                       help="Saved in this browser only, like the watchlist. The app reads the list while the page is open and does not store it.")
         st.button("Save", type="primary", key="xw_save", on_click=_save_text)
+    if unread := st.session_state.pop("_xw_unread", None):
+        kit.note("Not saved.", "Could not read: " + "; ".join(p[:40] for p in unread[:5])
+                 + ". Write a symbol and, if you like, its buy price: AAPL 230.5, NVDA.")
 
 
 def _held_since(book: pd.DataFrame | None, sym: str) -> str:
@@ -216,7 +227,7 @@ def buys_html(rank_df: pd.DataFrame, buys: list[str], qrank: pd.Series) -> str:
         return f'<span class="n {tone}" role="cell">{_fmt.pct(v)}</span>'
 
     rows = ['<div class="ac-row buy ac-head" role="row"><span role="columnheader">Stock</span>'
-            '<span role="columnheader">Qualified</span>'
+            '<span class="n" role="columnheader">Qualified</span>'
             '<span class="n" role="columnheader">Price</span><span class="n" role="columnheader">3M</span>'
             '<span class="n" role="columnheader">6M</span>'
             '<span class="n" role="columnheader">From 52W high</span></div>']
@@ -237,7 +248,8 @@ def buys_html(rank_df: pd.DataFrame, buys: list[str], qrank: pd.Series) -> str:
 def render_actions_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
                         benchmark_close: pd.Series | None,
                         model_book_note: str | None = None,
-                        system: str = "750") -> None:
+                        system: str = "750",
+                        book_ranking: Callable[[], pd.DataFrame] | None = None) -> None:
     """Show next-rebalance actions from the canonical Track Record book.
 
     record_run().live_book is exposed through current_book(); Actions does
@@ -270,6 +282,8 @@ def render_actions_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
     else:
         with st.spinner("Loading the model book…"):
             book, _record = current_book(adj_close, benchmark_close, system)
+            # The model book is judged on its own ranking, whatever the reader ranks.
+            rank_df = book_ranking() if book_ranking is not None else rank_df
         symbols = [] if book is None or book.empty else book["Symbol"].tolist()
         since = ({} if not symbols else
                  dict(zip(book["Symbol"], pd.to_numeric(book["Return %"], errors="coerce"))))

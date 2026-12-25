@@ -17,6 +17,7 @@ AEGN,2019-12-31,2021-04-30,AEGN,no_data,,,neither Yahoo nor Stonks/tickers,
 AEL,2019-12-31,2024-04-30,AEL,short,2003-12-04,2023-10-10,"covered to 2023-10-10, member to 2024-04-30","github:Stonks/tickers (Yahoo adjusted, snapshot 2023-10-10)"
 AET,2009-12-31,2018-10-31,AET,priced,2008-01-02,2018-11-28,dataset ticker AET-201811,github:Johnbrick123/sp500-data (tiingo 100% archive-patch 0% wiki-patch 0%)
 AGN,2009-12-31,2020-04-30,AGN,priced,2008-01-02,2020-05-08,dataset ticker AGN,github:Johnbrick123/sp500-data (tiingo 100% archive-patch 0%)
+AGN-201503,2009-12-31,2015-02-28,AGN-201503,no_data,,,Allergan Inc; the stored AGN is Actavis,
 AGTI,2022-12-30,2024-04-30,AGTI,short,2021-04-23,2023-10-10,"covered to 2023-10-10, member to 2024-04-30","github:Stonks/tickers (Yahoo adjusted, snapshot 2023-10-10)"
 AHH,2019-12-31,2026-02-27,AHH,short,2013-05-08,2023-10-10,"covered to 2023-10-10, member to 2026-02-27","github:Stonks/tickers (Yahoo adjusted, snapshot 2023-10-10)"
 AIRC,2020-12-31,2024-06-28,AIRC,short,2020-12-15,2023-10-10,"covered to 2023-10-10, member to 2024-06-28","github:Stonks/tickers (Yahoo adjusted, snapshot 2023-10-10)"
@@ -115,6 +116,7 @@ CARA,2021-04-30,2023-05-31,CARA,priced,2014-01-31,2023-10-10,,"github:Stonks/tic
 CARS,2021-12-31,2026-02-27,CARS,priced,,,already in the store,yahoo
 CATM,2019-12-31,2021-05-28,CATM,priced,2007-12-13,2021-06-18,,"github:Stonks/tickers (Yahoo adjusted, snapshot 2023-10-10)"
 CATO,2019-12-31,2022-11-30,CATO,priced,,,already in the store,yahoo
+CB-201601,2009-12-31,2015-12-31,CB-201601,no_data,,,Chubb Corp; the stored CB is ACE,
 CBB,2019-12-31,2021-08-31,CBB,priced,1987-05-21,2021-09-03,,"github:Stonks/tickers (Yahoo adjusted, snapshot 2023-10-10)"
 CBE,2011-11-30,2012-10-31,CBE,priced,2008-01-02,2012-11-29,dataset ticker CBE-201211,github:Johnbrick123/sp500-data (crsp 100%)
 CBL,2019-12-31,2020-05-29,CBL,priced,1993-10-28,2023-10-10,,"github:Stonks/tickers (Yahoo adjusted, snapshot 2023-10-10)"
@@ -363,6 +365,7 @@ IVR,2019-12-31,2023-11-30,IVR,priced,,,already in the store,yahoo
 JACK,2019-12-31,2025-08-29,JACK,priced,,,already in the store,yahoo
 JAVA,2009-12-31,2009-12-31,JAVA,priced,2008-01-02,2010-01-26,dataset ticker JAVA-201001,github:Johnbrick123/sp500-data (crsp 100%)
 JBT,2019-12-31,2025-07-31,JBTM,renamed_member,,,in today's list,yahoo (today's ticker)
+JCI-201609,2009-12-31,2016-08-31,JCI-201609,no_data,,,Johnson Controls Inc; the stored JCI is Tyco,
 JCOM,2019-12-31,2021-09-30,JCOM,priced,1999-07-23,2021-10-07,,"github:Stonks/tickers (Yahoo adjusted, snapshot 2023-10-10)"
 JCP,2009-12-31,2013-11-30,JCP,priced,2008-01-02,2014-01-14,dataset ticker JCP,github:Johnbrick123/sp500-data (wiki 100%)
 JEC,2009-12-31,2019-11-30,J,renamed_member,,,in today's list,yahoo (today's ticker)
@@ -583,6 +586,7 @@ RWT,2019-12-31,2026-06-30,RWT,priced,,,already in the store,yahoo
 RX,2009-12-31,2010-01-31,RX,priced,2008-01-02,2010-02-25,dataset ticker RX-201002,github:Johnbrick123/sp500-data (crsp 100%)
 RYAM,2019-12-31,2023-05-31,RYAM,priced,,,already in the store,yahoo
 S,2009-12-31,2013-06-30,S,priced,1984-11-08,2023-10-10,,"github:Stonks/tickers (Yahoo adjusted, snapshot 2023-10-10)"
+SAFE-202303,2019-12-31,2023-03-31,SAFE-202303,no_data,,,Safehold before the iStar merger: Yahoo's SAFE is iStar's history until then,
 SAFM,2019-12-31,2022-06-30,SAFM,priced,1989-12-20,2022-07-21,,"github:Stonks/tickers (Yahoo adjusted, snapshot 2023-10-10)"
 SAIL,2020-12-31,2022-07-29,SAIL,priced,2017-11-17,2022-08-15,,"github:Stonks/tickers (Yahoo adjusted, snapshot 2023-10-10)"
 SAM,2019-12-31,2026-08-31,SAM,priced,,,already in the store,yahoo
@@ -623,7 +627,7 @@ SRCL,2009-12-31,2024-10-31,SRCL,short,1996-08-23,2023-10-10,"covered to 2023-10-
 SRDX,2019-12-31,2023-02-28,SRDX,priced,1998-03-04,2023-10-10,,"github:Stonks/tickers (Yahoo adjusted, snapshot 2023-10-10)"
 SSP,2019-12-31,2024-03-28,SSP,priced,,,already in the store,yahoo
 SSTK,2019-12-31,2026-05-29,SSTK,priced,,,already in the store,yahoo
-STAR,2019-12-31,2023-03-31,STAR,no_data,,,neither Yahoo nor Stonks/tickers,
+STAR,2019-12-31,2023-03-31,SAFE,renamed_member,,,in today's list,yahoo (today's ticker)
 STEL,2022-10-31,2026-06-30,STEL,short,2017-11-08,2023-10-10,"covered to 2023-10-10, member to 2026-06-30","github:Stonks/tickers (Yahoo adjusted, snapshot 2023-10-10)"
 STI,2009-12-31,2019-11-30,STI,priced,2008-01-02,2019-12-06,dataset ticker STI-201912,github:Johnbrick123/sp500-data (tiingo 100% archive-patch 0%)
 STJ,2009-12-31,2016-12-31,STJ,priced,2008-01-02,2017-01-04,dataset ticker STJ-201701,github:Johnbrick123/sp500-data (tiingo 100% crsp-patch 0% archive-patch 0%)

@@ -11,6 +11,7 @@ import html
 import numpy as np
 import pandas as pd
 import streamlit as st
+from src.engine.exit_watch import qualified_ranks
 from src.ui import formats as _fmt
 
 from src.ui.system_param import stock_href
@@ -309,7 +310,7 @@ def render_sector_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
     with kit.card("Stocks in a sector", "sec_stocks"):
         pick = st.selectbox("Sector", board["Industry"].tolist(), key="sector_pick",
                             label_visibility="collapsed")
-        members = rank_df[rank_df[col] == pick].sort_values("Rank")
+        members = rank_df[rank_df[col] == pick].sort_values("Rank").assign(**{"Qualified Rank": lambda d: d["Symbol"].map(qualified_ranks(rank_df))})
         render_screener_table(members, adj_close, "Core")
 
     render_leadership_section(rank_df, adj_close, col)

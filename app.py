@@ -599,7 +599,8 @@ def _system_universe(system: str, indices: list[str]) -> pd.DataFrame:
     return fetch_indices_data(indices)
 
 
-def load_all_data(indices: list[str], system: str = SYSTEM_750):
+def load_all_data(indices: list[str], system: str = SYSTEM_750,
+                  weights: tuple[float, ...] = weights):
     """The ranking and prices for one system.
 
     SYSTEM_750 (the default) is the app as it always was, to the byte: same
@@ -810,6 +811,18 @@ def load_all_data(indices: list[str], system: str = SYSTEM_750):
     }
 
 
+def _book_ranking() -> pd.DataFrame:
+    """The ranking the model book is judged on: the whole S&P 500 on the record's
+    weights. Configuration's indices and weights change what the reader ranks, never
+    the book's plan (25 Dec 2026: they changed its sells and buys)."""
+    own = tuple(float(w) for w in DEFAULT_LOOKBACK_WEIGHTS)
+    if not selected_indices and all(abs(a - b) < 1e-9 for a, b in zip(weights, own)):
+        return rank_df
+    with metrics.facts_kept():      # the header describes the reader's ranking
+        found = load_all_data([], SYSTEM_750, own)
+    return found["rank_df"] if found else rank_df
+
+
 # ── Load Market Data ─────────────────────────────────────────────────────────
 with st.spinner("Loading market data…"):
     with metrics.stage("data_pipeline_total"):
@@ -936,7 +949,7 @@ def _page_dashboard() -> None:
     # The home page (owner, 7 Nov 2026): book at risk, next rebalance, size
     # leadership, sector leaders. The same book and plan as Actions.
     render_dashboard_view(rank_df, deep_adj_close, fetch_benchmark_history(period="5y"),
-                          system=system, volume=volume_data)
+                          system=system, volume=volume_data, book_rank_df=_book_ranking())
 
 
 def _screener_book() -> list[str]:
@@ -981,7 +994,7 @@ def _page_portfolio() -> None:
     # The deep closes, as Actions and the Dashboard get: the record replays months in
     # which since-departed members were held or ranked, so today's members alone give
     # another book (COST and RVTY for AES and LH, 25 Dec 2026).
-    render_portfolio_view(deep_adj_close, rank_df)
+    render_portfolio_view(deep_adj_close, _book_ranking())
 
 
 def _page_watchlist() -> None:
@@ -989,7 +1002,7 @@ def _page_watchlist() -> None:
 
 
 def _page_breadth() -> None:
-    render_breadth_view(rank_df, adj_close, history_prices=deep_adj_close,
+    render_breadth_view(rank_df, adj_close, history_prices=deep_adj_close, closes=data["close_prices"],
                         benchmark_close=fetch_benchmark_history(period="5y"))
 
 
@@ -1038,7 +1051,7 @@ def _page_actions() -> None:
     # month-to-date (record_run), so the two pages describe one portfolio.
     render_actions_view(
         rank_df, deep_adj_close, fetch_benchmark_history(period="5y"),
-        system=system,
+        system=system, book_ranking=_book_ranking,
     )
 
 

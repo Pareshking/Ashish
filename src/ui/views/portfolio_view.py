@@ -443,7 +443,7 @@ def build_portfolio_history(
                     "Origin": "Live MTD" if live_state == "mtd" else "Closed, awaiting freeze",
                     "Universe": "Current list",
                     "Frozen On": "—",
-                    "Priced From": live_meta.get("as_of") or "—",
+                    "Priced From": str(live_meta.get("as_of") or "—")[:10],
                     "Config": "Live month-to-date" if live_state == "mtd" else "Closed month, not yet frozen",
                 })
     equity_daily = _daily_path(record.get("equity_curve"), months, "strategy", capital)
@@ -764,9 +764,9 @@ def render_portfolio_view(prices: pd.DataFrame, rank_df: pd.DataFrame) -> None:
                                key="portfolio_trade_outcome_v3", label_visibility="collapsed")
             tv = trades.copy()
             if outcome == "Winners":
-                tv = tv[tv["Return %"] > 0]
+                tv = tv[(tv["Return %"] > 0) & (tv["Status"] != "Open")]
             elif outcome == "Losers":
-                tv = tv[tv["Return %"] < 0]
+                tv = tv[(tv["Return %"] < 0) & (tv["Status"] != "Open")]
             elif outcome == "Open":
                 tv = tv[tv["Status"] == "Open"]
             cols = [c for c in ["Symbol", "Status", "Entry Date", "Entry Price", "Exit Date",
