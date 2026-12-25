@@ -14,9 +14,13 @@ What it refuses to write:
   * a new session that fewer than MIN_COVERAGE of the universe have reached
     (Yahoo publishing late, or blocking us), after Nasdaq.com has been asked
     for the missing closes -- the next run tries again;
-  * a symbol whose recent history disagrees with what is stored, unless the
-    disagreement is explained by a split: then its whole history is fetched
-    again and replaced everywhere (Yahoo restates split-adjusted prices).
+  * a symbol whose recent history disagrees with what is stored: its whole
+    history is fetched again and replaced everywhere (Yahoo restates
+    split-adjusted prices), but only by one that reaches as far back as ours;
+  * a row that repeats an earlier session's (Yahoo after a buyout).
+
+A stock that has just left the index is still fetched for LEFT_DAYS: the model
+can hold it to the next month-end.
 """
 
 from __future__ import annotations
@@ -42,10 +46,17 @@ RETRIES = 4
 MIN_COVERAGE = 0.97
 OVERLAP_SESSIONS = 10
 GAP_DAYS = 120
+LEFT_DAYS = 45
+KEEP_SHARE = 0.98              # of a symbol's stored sessions, in a refetched history
 NASDAQ_PROBE = 10
 NASDAQ_THREADS = 4
 RESTATE_TOLERANCE = 0.002      # 0.2% median disagreement on the overlap
 UNIVERSE_FILE = os.path.join(ROOT, "data", "universe.csv")
+MEMBERSHIP_FILE = os.path.join(ROOT, "data", "membership_history.csv")
+# Splits Yahoo recorded without adjusting the earlier closes. A row stays, and
+# the price audit fails on it, until price_corrections.csv has the event or the
+# symbol's whole history is replaced.
+UNAPPLIED_FILE = os.path.join(ROOT, "data", "unapplied_splits.csv")
 BENCHMARK_FILE = os.path.join(ROOT, "data", "benchmarks.csv")
 # SPY: the S&P 500 benchmark (dividend-adjusted as SPY_TR); SPTM: the S&P 1500
 # ETF (Yahoo's ^SP1500 has no history); the three S&P price indices.
@@ -58,6 +69,18 @@ def log(msg: str) -> None:
 
 def universe() -> list[str]:
     return sorted(pd.read_csv(UNIVERSE_FILE)["Yahoo"].astype(str).unique())
+
+
+def recent_leavers(syms: list[str], today) -> list[str]:
+    """Symbols that left the S&P 1500 in the last LEFT_DAYS. MOS and ARE left
+    on 23 Dec 2026 and still traded; their stored rows stopped on 21 Dec."""
+    if not os.path.exists(MEMBERSHIP_FILE):
+        return []
+    h = pd.read_csv(MEMBERSHIP_FILE, dtype=str, keep_default_na=False)
+    h = h[h["To"] != ""]
+    since = str((pd.Timestamp(today) - pd.Timedelta(days=LEFT_DAYS)).date())
+    left = h.loc[h["To"] >= since, "Symbol"].str.replace(".", "-", regex=False)
+    return sorted(set(left) - set(syms))
 
 
 def _download(tickers: list[str], start: str | None) -> pd.DataFrame:
@@ -144,6 +167,31 @@ def settled_only(long: pd.DataFrame, target) -> pd.DataFrame:
     return long[keep & long["Date"].isin(sessions)].reset_index(drop=True)
 
 
+def drop_repeats(rows: pd.DataFrame, stored: pd.DataFrame, since) -> pd.DataFrame:
+    """``rows`` without those from ``since`` on that repeat one of the symbol's
+    three rows before: the same high, low and close, and volume within 0.1%.
+    After AES was bought out (2 Dec 2026) Yahoo served 1 Dec's row again for 3
+    and 4 Dec (15.05, 15.03, 15.04; 74,504,600 shares, then 74,496,917). Thinly
+    traded rows are left alone: a few hundred shares can truly repeat."""
+    if rows.empty:
+        return rows
+    a = pd.concat([stored[ps.COLUMNS], rows[ps.COLUMNS]], ignore_index=True)
+    a = a.drop_duplicates(["Date", "Symbol"], keep="last").sort_values(["Symbol", "Date"], ignore_index=True)
+    g = a.groupby("Symbol", observed=True)
+    hit = pd.Series(False, index=a.index)
+    for k in (1, 2, 3):
+        same = (a["Volume"] >= 10_000) & ((a["Volume"] / g["Volume"].shift(k) - 1).abs() < 1e-3)
+        for c in ps.PRICE_COLS:
+            same &= a[c].eq(g[c].shift(k))
+        hit |= same
+    bad = set(zip(a.loc[hit, "Symbol"], a.loc[hit, "Date"]))
+    drop = [d >= pd.Timestamp(since) and (s, d) in bad for s, d in zip(rows["Symbol"], rows["Date"])]
+    if any(drop):
+        log("repeated rows not stored: " + " ".join(
+            f"{s} {d.date()}" for s, d in rows.loc[drop, ["Symbol", "Date"]].itertuples(index=False)))
+    return rows[~np.array(drop, dtype=bool)].reset_index(drop=True)
+
+
 def unapplied_splits(stored: pd.DataFrame, fresh: pd.DataFrame, actions: pd.DataFrame) -> list[str]:
     """Splits newer than the store whose earlier closes Yahoo still returns as
     they were before the event. Yahoo recorded International Paper's 1.118 for
@@ -163,15 +211,51 @@ def unapplied_splits(stored: pd.DataFrame, fresh: pd.DataFrame, actions: pd.Data
 
 
 def restated(stored: pd.DataFrame, fresh: pd.DataFrame) -> list[str]:
-    """Symbols whose overlap closes disagree with what is stored."""
+    """Symbols whose closes on the common sessions disagree with what is stored:
+    the median, or the first one alone. When Yahoo applies an event some days
+    late, most of the overlap is after it and agrees; only the first sessions
+    move, and storing just those would leave a false jump where they start."""
     if stored.empty or fresh.empty:
         return []
     m = stored.merge(fresh, on=["Date", "Symbol"], suffixes=("_s", "_f"))
     if m.empty:
         return []
     m["r"] = (m["Close_f"] / m["Close_s"] - 1.0).abs()
-    med = m.groupby("Symbol")["r"].median()
-    return sorted(med[med > RESTATE_TOLERANCE].index)
+    g = m.sort_values("Date").groupby("Symbol")["r"]
+    return sorted(set(g.median()[lambda x: x > RESTATE_TOLERANCE].index)
+                  | set(g.first()[lambda x: x > RESTATE_TOLERANCE].index))
+
+
+def rejoined(have: set[str], stored: pd.DataFrame, fresh: pd.DataFrame) -> list[str]:
+    """Symbols with older rows in the store and none on ``fresh``'s sessions (one
+    back in the index after a while): a split in between would not be seen, so
+    their whole history is fetched."""
+    common = stored[["Date", "Symbol"]].merge(fresh[["Date", "Symbol"]], on=["Date", "Symbol"])
+    return sorted((set(fresh["Symbol"]) & have) - set(common["Symbol"]))
+
+
+def reaches_back(full: pd.DataFrame, dates: pd.DataFrame) -> tuple[set[str], list[str]]:
+    """(symbols whose fetched history may replace ours, those it would cut short).
+    Yahoo keeps one row of a stock that was bought out (AES, DV, HZO, ITGR, OGN,
+    PCRX, QRVO: checked 25 Dec 2026), and a reused ticker starts late; either
+    would delete the history the backtest reads. ``dates``: Date and Symbol of
+    every stored row of these symbols."""
+    ours = dates[["Date", "Symbol"]].astype({"Symbol": str})
+    n = ours.groupby("Symbol").size()
+    both = ours.merge(full[["Date", "Symbol"]].astype({"Symbol": str}), on=["Date", "Symbol"]).groupby("Symbol").size()
+    share = both.reindex(n.index).fillna(0) / n
+    short = sorted(set(share[share < KEEP_SHARE].index))
+    return set(full["Symbol"]) - set(short), short
+
+
+def record_unapplied(found: list[str], replaced: set[str]) -> None:
+    """Keep data/unapplied_splits.csv: add tonight's, drop replaced histories."""
+    old = pd.read_csv(UNAPPLIED_FILE, dtype=str) if os.path.exists(UNAPPLIED_FILE) else pd.DataFrame(columns=["Symbol", "Date", "Split"])
+    new = pd.DataFrame([(s, d, r) for s, r, _, d in (f.split() for f in found)], columns=["Symbol", "Date", "Split"])
+    out = pd.concat([old, new], ignore_index=True).drop_duplicates(["Symbol", "Date"], keep="last")
+    out = out[~out["Symbol"].isin(replaced)].sort_values(["Symbol", "Date"])
+    if len(out) or len(old):
+        ps.write_text(out.to_csv(index=False), UNAPPLIED_FILE)
 
 
 def coverage_ok(new_rows: pd.DataFrame, n_universe: int) -> tuple[pd.DataFrame, list[str]]:
@@ -244,21 +328,61 @@ def gap_start(stored: pd.DataFrame, target) -> dict[str, pd.Timestamp]:
     return {s: inside.index[inside[s]][0] for s in inside.columns[inside.any()]}
 
 
+def merge_benchmarks(old: pd.DataFrame, new: pd.DataFrame) -> pd.DataFrame:
+    """``new`` over the committed file, never losing a column or a session Yahoo
+    left out tonight. A dividend-adjusted column (_TR) is restated as a whole at
+    each dividend, so it is taken whole or, with a session missing, not at all."""
+    if old.empty:
+        return new
+    out = {}
+    for c in dict.fromkeys([*new.columns, *old.columns]):
+        n = new[c].dropna() if c in new else pd.Series(dtype=float)
+        o = old[c].dropna() if c in old else pd.Series(dtype=float)
+        if c.endswith("_TR"):
+            out[c] = n if o.index.isin(n.index).all() else o
+        else:
+            out[c] = n.combine_first(o)
+        if len(o) and not o.index.isin(n.index).all():
+            log(f"::warning::benchmarks: Yahoo left out {int((~o.index.isin(n.index)).sum())} stored session(s) of {c}; kept")
+    return pd.DataFrame(out)
+
+
+def read_benchmarks() -> pd.DataFrame:
+    if not os.path.exists(BENCHMARK_FILE):
+        return pd.DataFrame()
+    return pd.read_csv(BENCHMARK_FILE, index_col=0, parse_dates=True)
+
+
 def sync_benchmarks(target) -> None:
-    p, _ = fetch(BENCHMARKS, START)
-    p = settled_only(p, target)
-    w = ps.wide(p, "Close")
-    import yfinance as yf  # adjusted (total return) closes for the two ETFs
-    adj = yf.download(["SPY", "SPTM"], start=START, auto_adjust=True, progress=False)["Close"]
-    adj.index = pd.to_datetime(adj.index).tz_localize(None)
-    w["SPTM_TR"] = adj["SPTM"].reindex(w.index)
-    w["SPY_TR"] = adj["SPY"].reindex(w.index)
-    w = w.round(4)
-    text = w.to_csv(date_format="%Y-%m-%d")
-    if not os.path.exists(BENCHMARK_FILE) or open(BENCHMARK_FILE).read() != text:
-        with open(BENCHMARK_FILE, "w") as fh:
-            fh.write(text)
+    """Failure here is a warning: the prices are already written and must still
+    be committed. The next run asks again (``benchmarks_current``)."""
+    try:
+        raw = _download(BENCHMARKS, START)
+        p = settled_only(to_long(raw)[0], target)
+        w = ps.wide(p, "Close")
+        adj = raw["Adj Close"]             # total return, for the two ETFs
+        adj.index = pd.to_datetime(adj.index).tz_localize(None)
+        w["SPTM_TR"] = adj["SPTM"].reindex(w.index)
+        w["SPY_TR"] = adj["SPY"].reindex(w.index)
+        w = merge_benchmarks(read_benchmarks(), w.round(4)).sort_index().rename_axis("Date")
+    except Exception as exc:  # noqa: BLE001 - Yahoo's faults come in many types
+        log(f"::warning::benchmarks not refreshed ({type(exc).__name__}: {exc}); the committed file stands")
+        return
+    if ps.write_text(w.to_csv(date_format="%Y-%m-%d"), BENCHMARK_FILE):
         log(f"benchmarks written to {w.index.max().date()}")
+
+
+def benchmarks_current(target) -> bool:
+    b = read_benchmarks()
+    return len(b) > 0 and all(b[c].last_valid_index() >= pd.Timestamp(target) for c in b.columns)
+
+
+def missing_sessions(stored: pd.DataFrame, first, target, n_universe: int) -> list[pd.Timestamp]:
+    """Sessions from ``first`` to ``target`` the store does not hold for most of
+    the universe: the new ones, and any held back on an earlier night."""
+    n = stored.groupby("Date")["Symbol"].nunique()
+    days = [pd.Timestamp(d) for d in pd.bdate_range(first, target) if mt.is_session(d.date())]
+    return [d for d in days if n.get(d, 0) < 0.5 * n_universe]
 
 
 def run(backfill: bool = False, now=None) -> int:
@@ -268,22 +392,6 @@ def run(backfill: bool = False, now=None) -> int:
         return 0
     syms = universe()
     today = mt.ny_today() if now is None else now.astimezone(mt.NY_TZ).date()
-    stored = ps.read_long(start=str(pd.Timestamp(target) - pd.Timedelta(days=40)), corrected=False)
-    have = set(stored["Symbol"]) if not backfill else set()
-    latest = stored["Date"].max() if len(stored) else None
-
-    if not backfill and latest is not None and pd.Timestamp(latest) >= pd.Timestamp(target):
-        # Members with no row for LAST_LAG sessions (acquired or delisted while
-        # still listed, or never served by Yahoo) cannot make the store current
-        # and must not make every run a full refetch.
-        on_target = set(ps.read_long(start=str(target))["Symbol"])
-        live = {s for s in syms if s in have and not _stale(stored, s, target)}
-        if live <= on_target:
-            log(f"up to date: store holds {pd.Timestamp(latest).date()}, last settled session {target}"
-                f" ({len(set(syms) - live)} member(s) without recent prices not counted)")
-            return 0
-
-    actions_all = ps.read_actions(corrected=False)
     if backfill:
         prices, actions = fetch(syms, START)
         prices = settled_only(prices, target)
@@ -294,58 +402,106 @@ def run(backfill: bool = False, now=None) -> int:
         if missing:
             log(f"no Yahoo history for {len(missing)}: {' '.join(missing[:30])}")
     else:
-        # A member never stored is fetched in full once; one Yahoo has stopped
-        # serving (stale) is not asked again every night.
-        new_syms = sorted(set(syms) - have)
-        old_syms = sorted(set(syms) & have)
-        start = str((pd.Timestamp(target) - pd.tseries.offsets.BDay(OVERLAP_SESSIONS + 5)).date())
-        fresh, fresh_actions = fetch(old_syms, start) if old_syms else (ps.normalise(None), pd.DataFrame(columns=ps.ACTION_COLS))
-        fresh = settled_only(fresh, target)
-
-        holes = {s: d for s, d in gap_start(stored, target).items() if s in set(old_syms)}
-        if holes:
-            log(f"asking again for missing sessions: {' '.join(sorted(holes))}")
-            h, _ = fetch(sorted(holes), str(min(holes.values()).date()))
-            h = settled_only(h, target)
-            fresh = ps.normalise(pd.concat([fresh, h], ignore_index=True))
-
-        for s in unapplied_splits(stored, fresh, fresh_actions):
-            log(f"::warning::split recorded but earlier closes not adjusted: {s}; needs a row in data/price_corrections.csv")
-        redo = restated(stored, fresh)
-        if redo:
-            log(f"restated by Yahoo (refetching whole history): {' '.join(redo)}")
-        full_syms = sorted(set(new_syms) | set(redo))
-        full, full_actions = fetch(full_syms, START) if full_syms else (ps.normalise(None), pd.DataFrame(columns=ps.ACTION_COLS))
-        full = settled_only(full, target)
-
-        fresh = fresh[~fresh["Symbol"].isin(redo)]
-        newest_stored = pd.Timestamp(latest) if latest is not None else pd.Timestamp(START)
-        old_part = fresh[fresh["Date"] <= newest_stored]
-        new_rows = fresh[fresh["Date"] > newest_stored]
-        n_target = new_rows.loc[new_rows["Date"] == pd.Timestamp(target), "Symbol"].nunique()
-        if newest_stored < pd.Timestamp(target) and n_target < MIN_COVERAGE * len(syms):
-            new_rows = fill_from_nasdaq(new_rows, stored, sorted(set(old_syms) - set(redo)), target, today)
-        new_part, notes = coverage_ok(new_rows, len(syms))
-        for n in notes:
-            log(n)
-        written = ps.store(pd.concat([old_part, new_part], ignore_index=True), today)
-        for sym in sorted(set(full["Symbol"])):
-            written += ps.replace_symbol(sym, full[full["Symbol"] == sym], today)
-        # A refetched symbol's actions come only from its fresh full history.
-        kept = actions_all[~actions_all["Symbol"].isin(full_syms)]
-        acts = pd.concat([kept, fresh_actions[~fresh_actions["Symbol"].isin(full_syms)], full_actions],
-                         ignore_index=True)
-        ps.write_actions(acts)
-        log(f"update to {target}: {len(set(written))} files written; new symbols {len(new_syms)}, restated {len(redo)}")
-        if notes:
-            # A held-back session is not a failure of this run, but it must be seen.
-            log("::warning::" + "; ".join(notes))
+        if update(syms, target, today) == "up to date":
+            if not benchmarks_current(target):
+                sync_benchmarks(target)
+            return 0
 
     rolled = ps.roll_up(today)
     if rolled:
         log(f"rolled up {len(rolled) // 2} closed period file(s)")
     sync_benchmarks(target)
     return 0
+
+
+def update(syms: list[str], target, today) -> str:
+    """The nightly update of the price store. "up to date" when nothing is asked."""
+    stored = ps.read_long(start=str(pd.Timestamp(target) - pd.Timedelta(days=GAP_DAYS)), corrected=False)
+    latest = pd.Timestamp(stored["Date"].max()) if len(stored) else pd.Timestamp(START)
+    start = pd.Timestamp(target) - pd.tseries.offsets.BDay(OVERLAP_SESSIONS + 5)
+    # After an outage longer than the overlap, from before the last stored session.
+    start = min(start, latest - pd.tseries.offsets.BDay(5))
+    wanted = missing_sessions(stored, start, target, len(syms))
+
+    # Members with no row for LAST_LAG sessions (acquired or delisted while still
+    # listed, or never served by Yahoo) cannot make the store current and must
+    # not make every run ask again.
+    live = {s for s in syms if not _stale(stored, s, target)}
+    if not wanted and live <= set(stored.loc[stored["Date"] == pd.Timestamp(target), "Symbol"]):
+        log(f"up to date: store holds {latest.date()}, last settled session {target}"
+            f" ({len(set(syms) - live)} member(s) without recent prices not counted)")
+        return "up to date"
+
+    # "Never stored" is judged on the whole store, not on this year's files: a
+    # bought-out member still on Wikipedia's list has no row in the new year, and
+    # asking for its full history again gets one row (reaches_back).
+    have = set(ps.read_columns([])["Symbol"].astype(str).unique())
+    new_syms = sorted(set(syms) - have)
+    old_syms = sorted((set(syms) | set(recent_leavers(syms, today))) & have)
+    start = str(start.date())
+    none = pd.DataFrame(columns=ps.ACTION_COLS)
+    fresh, fresh_actions = fetch(old_syms, start) if old_syms else (ps.normalise(None), none)
+    fresh = settled_only(fresh, target)
+
+    holes = {s: d for s, d in gap_start(stored, target).items() if s in set(old_syms)}
+    if holes:
+        log(f"asking again for missing sessions: {' '.join(sorted(holes))}")
+        h, h_actions = fetch(sorted(holes), str(min(holes.values()).date()))
+        fresh = ps.normalise(pd.concat([fresh, settled_only(h, target)], ignore_index=True))
+        fresh_actions = pd.concat([fresh_actions, h_actions], ignore_index=True)
+    fresh = drop_repeats(fresh, stored, start)
+
+    split_left = unapplied_splits(stored, fresh, fresh_actions)
+    for s in split_left:
+        log(f"::warning::split recorded but earlier closes not adjusted: {s}; needs a row in data/price_corrections.csv")
+    redo = sorted(set(restated(stored, fresh)) | set(rejoined(have, stored, fresh)))
+    if redo:
+        log(f"restated by Yahoo (refetching whole history): {' '.join(redo)}")
+    full_syms = sorted(set(new_syms) | set(redo))
+    full, full_actions = fetch(full_syms, START) if full_syms else (ps.normalise(None), none)
+    full = drop_repeats(settled_only(full, target), stored, start)
+    accepted, short = reaches_back(full, ps.read_columns([], symbols=redo)) if redo else (set(full["Symbol"]), [])
+    if short:
+        log(f"::warning::a refetched history is shorter than ours and was not used: {' '.join(short)}; "
+            "a buyout, a reused ticker (data/reused_tickers.csv) or a short answer from Yahoo")
+    full = full[full["Symbol"].isin(accepted)]
+    # A restated symbol whose history was not replaced gets no rows tonight:
+    # they would be on another basis than the stored ones.
+    fresh = fresh[~fresh["Symbol"].isin(redo)]
+
+    # A missing session is stored only once most of the universe has reached it,
+    # counting every row there would be, refetched histories included.
+    members = set(syms)
+    asked = sorted((set(old_syms) - set(redo)) & members)
+    for day in wanted[-3:]:
+        n = pd.concat([x.loc[x["Date"] == day, "Symbol"] for x in (fresh, full)])
+        if len(set(n) & members) < MIN_COVERAGE * len(syms):
+            fresh = fill_from_nasdaq(fresh, stored, asked, day.date(), today)
+    both = pd.concat([fresh, full], ignore_index=True)
+    _, notes = coverage_ok(both[both["Date"].isin(wanted) & both["Symbol"].isin(members)], len(syms))
+    for n in notes:
+        log(n)
+    reached = both[both["Symbol"].isin(members)].groupby("Date")["Symbol"].nunique()
+    held = [d for d in wanted if reached.get(d, 0) < MIN_COVERAGE * len(syms)]
+    fresh, full = fresh[~fresh["Date"].isin(held)], full[~full["Date"].isin(held)]
+
+    written = ps.store(fresh, today)
+    for sym in sorted(accepted):
+        written += ps.replace_symbol(sym, full[full["Symbol"] == sym], today)
+    # A replaced symbol's actions come only from its fresh full history; one Yahoo
+    # did not serve keeps what is stored.
+    actions_all = ps.read_actions(corrected=False)
+    ps.write_actions(pd.concat([actions_all[~actions_all["Symbol"].isin(accepted)],
+                                fresh_actions[~fresh_actions["Symbol"].isin(full_syms)],
+                                full_actions[full_actions["Symbol"].isin(accepted)]], ignore_index=True))
+    record_unapplied([s for s in split_left if s.split()[0] not in accepted], accepted)
+    log(f"update to {target}: {len(set(written))} files written; new symbols {len(new_syms)}, "
+        f"restated {len(set(redo) & accepted)}")
+    if held:
+        # A held-back session is not a failure of this run, but it must be seen;
+        # the price audit fails once the store is two sessions behind.
+        log("::warning::" + ("; ".join(notes) or "no rows for " + ", ".join(str(d.date()) for d in held)))
+    return "updated"
 
 
 def main(argv=None) -> int:

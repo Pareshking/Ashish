@@ -15,11 +15,18 @@ Checks, per symbol, on the split-adjusted close:
   * bounds  -- High < Close or Low > Close, or a non-positive price;
   * last    -- a CURRENT member whose latest row is more than LAST_LAG sessions
                behind the store (acquired or delisted while still on the
-               Wikipedia list: QRVO, last row 2026-10-02, seen 10 Nov 2026).
+               Wikipedia list: QRVO, last row 2026-10-02, seen 10 Nov 2026);
+  * session -- an NYSE session the store lacks, or holds for under THIN of the
+               members it has on the sessions around it;
+  * behind  -- the store is two or more settled sessions late, or the benchmark
+               two or more behind the store;
+  * split   -- a split Yahoo recorded without adjusting the earlier closes
+               (data/unapplied_splits.csv) and no price correction covers it.
 
 Writes ``reports/price_audit_<date>.csv``. Exit 1 on any unexplained ratio,
-spike or bounds finding in the last RECENT sessions (what the ranking and the
-backtest read), so the workflow turns red. Older findings are listed as
+spike, session or bounds finding in the last RECENT sessions (what the ranking
+and the backtest read), and on any last, behind or split finding, so the
+workflow turns red. Older findings are listed as
 history: Yahoo does not adjust spin-offs (EXPE 2011-12-21, TripAdvisor: a
 1-for-2 split and a $15.125 "dividend" recorded, the price still halves), and
 an old unadjusted event cannot reach a 12-month ranking; gaps and stale runs are reported
@@ -47,6 +54,9 @@ RECENT = 400
 LAST_LAG = 5
 SPLIT_RATIOS = [2, 3, 4, 5, 10, 20, 1 / 2, 1 / 3, 1 / 4, 1 / 5, 1 / 10, 1 / 20]
 RATIO_TOL = 0.01
+THIN = 0.9
+FAIL_RECENT = ["ratio", "spike", "bounds", "session"]
+FAIL_ALWAYS = ["last", "behind", "split"]
 EXCEPTIONS_FILE = os.path.join(ROOT, "data", "price_exceptions.csv")
 
 
@@ -110,6 +120,35 @@ def audit(long: pd.DataFrame, actions: pd.DataFrame) -> pd.DataFrame:
 
 
 
+def store_findings(long: pd.DataFrame, now=None) -> pd.DataFrame:
+    """What is wrong with the store as a whole, and with no single symbol."""
+    from scripts.sync_prices import UNAPPLIED_FILE, read_benchmarks
+
+    out = []
+    members = set(pd.read_csv(os.path.join(ROOT, "data", "universe.csv"))["Yahoo"])
+    n = long[long["Symbol"].isin(members)].groupby("Date")["Symbol"].nunique()
+    days = sessions_between(n.index.min(), n.index.max())[-RECENT:]
+    n = n.reindex(days).fillna(0)
+    usual = n.rolling(5, center=True, min_periods=1).median()
+    for d in days[n < THIN * usual]:
+        out.append(("(store)", str(d.date()), "session", f"{int(n[d])} members, {int(usual[d])} around it"))
+    newest = days[-1].date()
+    target = mt.last_downloadable_session(now=now)
+    late = [d for d in mt.recent_trading_days(10, as_of=target) if d > newest] if target else []
+    if len(late) >= 2:
+        out.append(("(store)", str(newest), "behind", f"{len(late)} settled sessions missing, to {target}"))
+    b = read_benchmarks()
+    spy = b["SPY_TR"].last_valid_index() if "SPY_TR" in b else None
+    if spy is None or (days > spy).sum() >= 2:
+        out.append(("(benchmark)", str(spy.date()) if spy is not None else "", "behind", "SPY_TR behind the prices"))
+    if os.path.exists(UNAPPLIED_FILE):
+        fixed = {(r.Symbol, str(r.ExDate.date())) for r in ps.active_corrections().itertuples()}
+        for r in pd.read_csv(UNAPPLIED_FILE, dtype=str).itertuples():
+            if (r.Symbol, r.Date) not in fixed:
+                out.append((r.Symbol, r.Date, "split", f"{r.Split} recorded, earlier closes not adjusted: add a row to data/price_corrections.csv"))
+    return pd.DataFrame(out, columns=["Symbol", "Date", "Check", "Detail"])
+
+
 def confirm_with_nasdaq(rep: pd.DataFrame, close: pd.DataFrame) -> pd.DataFrame:
     """For each recent ratio/spike finding, ask Nasdaq.com (official closes,
     independent of Yahoo) whether the same session shows the same move. Agreement
@@ -170,7 +209,7 @@ def within_membership(long: pd.DataFrame) -> pd.DataFrame:
 
 def main() -> int:
     long = within_membership(ps.read_long())
-    rep = audit(long, ps.read_actions())
+    rep = pd.concat([audit(long, ps.read_actions()), store_findings(long)], ignore_index=True)
     if rep.empty:
         rep = pd.DataFrame(columns=["Symbol", "Date", "Check", "Detail"])
     if os.path.exists(EXCEPTIONS_FILE):
@@ -188,7 +227,7 @@ def main() -> int:
     rep.to_csv(out, index=False)
     print(f"{long['Symbol'].nunique()} symbols, {len(long):,} rows, {long['Date'].min().date()} to {long['Date'].max().date()}")
     print(rep.groupby(["Check", "Recent", "Explained"]).size().to_string() if len(rep) else "no findings")
-    failing = rep[(rep["Check"].isin(["ratio", "spike", "bounds"]) & rep["Recent"] | (rep["Check"] == "last")) & ~rep["Explained"]]
+    failing = rep[(rep["Check"].isin(FAIL_RECENT) & rep["Recent"] | rep["Check"].isin(FAIL_ALWAYS)) & ~rep["Explained"]]
     if len(failing):
         print("unexplained:")
         print(failing.head(60).to_string(index=False))
