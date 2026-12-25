@@ -453,9 +453,11 @@ def render_comparison(
 SHADOW_BOOKS = (
     ("data/shadow_s2.json", "shadow", "S2: volatility-scaled into SPY"),
     ("data/shadow_s1s2.json", "shadow", "S1 + S2: residual momentum, volatility-scaled"),
-    ("data/shadow_f2.json", "f2_book", "F2: size-weighted book"),
+    ("data/shadow_f2.json", "f2_book", "F2: size-weighted, reset twice a year"),
+    ("data/shadow_f2_monthly.json", "f2_book", "F2 monthly: size-weighted, reset every month"),
 )
 SHADOW_LIVE_FROM = "2026-11"
+F2_MONTHLY_FROM = "2027-01"
 
 
 def shadow_books_frame(root: str = ".") -> tuple[pd.DataFrame, dict]:
@@ -501,4 +503,6 @@ def render_shadow_books() -> None:
             f"Months before {pd.Period(SHADOW_LIVE_FROM, freq='M').strftime('%b %Y')} are replays of a "
             "period the tests had already seen; only later months are evidence. S2 and "
             "S1 + S2 hold part of the money in SPY when momentum is volatile; F2 weights "
-            "the same kind of book by each stock's traded value (up to 15% a name).")
+            "the same kind of book by each stock's traded value (up to 15% a name). F2 and "
+            "F2 monthly are the same book until December 2026; F2 monthly counts from "
+            f"{pd.Period(F2_MONTHLY_FROM, freq='M').strftime('%b %Y')}.")
