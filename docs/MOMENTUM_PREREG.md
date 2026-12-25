@@ -1980,3 +1980,192 @@ lead stays F2, tracked monthly from January 2027 (TODO B69).
 **Known weaknesses, left as registered.** CL has no cap: with a takeover target pinned in price it once held 53% in
 one stock (CPGX, May 2016), and it held 89% in stocks on average. CF lacks its payout leg, so its result is not the
 Conservative Formula's. QM, GH and JTV rules are from memory. Sector labels are today's. S&P 500 only.
+
+**Correction, 25 Dec 2026 (same day).** BB&T, Ingersoll-Rand and DuPont were priced as other companies in the S&P 500's
+past (DATA_CORRECTNESS.md, B71). All 128 runs and L, base and F2 were rerun on the corrected lists: FL 19.69% (was 19.60%),
+F2 16.95% (16.94%), JTV 15.54% (15.60%), L 13.02% (13.01%); no other row moves by more than 0.08 points. No verdict
+against L changes; the choice of part B is the same and fails the same way (+0.81 points, 62% of draws). Reality
+check: 0.33 against L, 0.37 against the S&P 500. The tables above are the first run's.
+
+## Stage 11: published value, quality and earnings strategies (written 25 Dec 2026, before any run)
+
+Owner, 25 Dec 2026: "Find a data source for earnings and valuation, then test those". Stage 10 left these out because
+the store held prices only. Scripts: `scripts/sync_fundamentals.py` (data), `scripts/fundamental_panel.py` (what was
+known when), `scripts/research_fundamental.py` (strategies). Only coverage and market values have been looked at so
+far; no return of any of these strategies has been computed.
+
+### The source
+
+The SEC's XBRL API (data.sec.gov): the figures US companies file, public domain, free, each with its filing date.
+`data/member_ciks.csv` ties 822 stored symbols to 836 filers.
+
+- **No look-ahead.** At a signal, a company's row holds only what was filed before that day; later restatements
+  are not seen. Results are announced days before the filing, so the test learns them late, never early.
+- **Flows** are the last twelve months: the year, or four quarters, or last year plus this year to date less the same
+  part of last year. A figure for a period older than 200 days counts as missing.
+- **Market value** is close x diluted shares, splits undone. Where that falls below 85% of the public float in the
+  company's annual reports (outsiders' shares, in dollars, which cannot exceed the whole), it is rebuilt from the float
+  carried by price. This is needed for share classes, for counts filed in thousands, and for companies that have left
+  the market, whose stored closes include their dividends. The float figure used may have been filed later than the
+  signal; it repairs the scale of a price, and says nothing about returns to come.
+- **Checked before any run.** Of the members, 98% have market value and earnings from February 2012 (99% later), 86% an
+  earnings surprise (95% from 2014), 96% operating income. Gross profit covers 66% of non-financial members in 2012 and 73% now, so GP and GV
+  rank those only. Market value against Nasdaq's of 24 Dec 2026: median 1.01, 90% of 483 members within 5%. Against
+  the public float in 7,900 company-years: a steady median of 1.01-1.03 every year, as a float of nearly all shares should
+  give; 51 values rebuilt in August 2011, 7-10 a year now. Without the rebuild, 28% of the companies that later left the
+  market were valued too low in 2011: a test that skipped this check would have seen them as expensive or tiny.
+- **Not checked:** single figures against the filings themselves (www.sec.gov refuses automated reading), beyond seven
+  well-known companies' annual figures, which agree with memory. Buybacks and share issues with no tag count as nil.
+
+### The strategies
+
+Common to all: as stage 10 (point-in-time S&P 500, four start offsets, fills at the next close, 10 and 20 bps, long-only,
+no leverage), except the start: first signal February 2012, because an earnings surprise needs three years of quarters
+and small filers began in 2011. "Held a year" means twelve tranches, one renewed each month, so that no result hangs
+on the month chosen. "Size" is now market value, capped at 15% a name; two share classes split one company's value. A
+company without the figures a rule needs is skipped. Where a paper drops financial companies, or the measure means
+nothing for them, so do we; sector labels are today's. All rules are from memory unless marked [read] (search
+summaries, 25 Dec 2026); what is ours is said.
+
+| | Strategy | Rule as run |
+|---|---|---|
+| EY | Basu 1977, low P/E | net income / market value; top fifth; equal weight; a year |
+| BM | Fama & French 1993, value | common equity / market value (today's price, not December's); top 30%; size weights; a year |
+| AM | Carlisle, *The Acquirer's Multiple* | operating income / enterprise value; 30 best; no financials or utilities; equal weight; a year |
+| MF | Greenblatt, *The Little Book That Beats the Market* [read] | rank of operating income / enterprise value + rank of operating income / (net working capital + plant); 30 best; no financials or utilities; equal weight; a year |
+| TV | O'Shaughnessy, *What Works on Wall Street*, Trending Value [read] | mean rank on book, earnings, sales, cash flow to price, EBITDA / enterprise value and shareholder yield (a missing one counts as the middle; at least four); cheapest tenth; its 25 best six-month returns; equal weight; a year |
+| VM | Asness, Moskowitz & Pedersen 2013 | rank of book-to-market + rank of 12-1 momentum; top third; size weights; monthly. Their weights follow the rank; ours follow size |
+| PY | Boudoukh et al. 2007, net payout yield | (dividends + buybacks - shares issued) / market value; top fifth; equal weight; a year. Dividends above 10% of the price are left out as one-offs |
+| CP | Blitz & van Vliet 2018, the Conservative Formula [read] | stage 10's CF with its missing leg: calmer half, then the 50 best by rank of 12-1 return + rank of net payout yield; quarterly |
+| GP | Novy-Marx 2013, gross profitability [read] | gross profit / assets; top 30%; no financials; size weights; a year |
+| GV | the same paper, profitability and value | rank of gross profitability + rank of book-to-market; top 30%; no financials; size weights; a year |
+| FS | Piotroski 2000 [read] | the cheapest fifth by book-to-market, F-score 8 or 9; if fewer than ten, the ten best scores; no financials; equal weight; a year. A point whose figures are missing is not given |
+| AG | Cooper, Gulen & Schill 2008 | lowest growth of assets; a tenth; no financials; equal weight; a year |
+| AC | Sloan 1996, accruals | lowest (net income - operating cash flow) / average assets; a tenth; no financials; equal weight; a year |
+| SU | Bernard & Thomas 1989, earnings surprise [read: NBER w20984] | quarter's net income less the same quarter a year before / the spread of the last eight such changes (at least four); top tenth; equal weight; six months. They used analysts or a trend per share; we have total net income |
+| SM | Chan, Jegadeesh & Lakonishok 1996 | rank of the surprise + rank of six-month return; top tenth; equal weight; six months |
+| QX | S&P 500 Quality index | mean z-score of return on equity, low balance-sheet accruals, low debt / equity; 100 best; size x score; 5% cap; May and November signals. No buffer, no sector cap |
+| EX | S&P 500 Enhanced Value index | the same with book, earnings and sales to price |
+
+**Not run:** estimates and revisions (no free dated source), Shiller's CAPE and other market timing (not stock selection),
+industry-relative versions, and any mix with the live score. The last waits for a signal that works alone.
+
+### Checks before the results are read
+
+1. All members at market value (ALL) against SPY: monthly correlation at least 0.99, or the market values are wrong
+   and nothing is reported.
+2. QX against SPHQ (on this index since March 2016) and EX against SPVU (since October 2015): 0.95 from then on, or the row is
+   not called the index's.
+3. Changing every price and every filing after the signal leaves the targets unchanged (test).
+
+### Judging
+
+Part A, part B, bootstrap, verdict words and the 20 bps run exactly as stage 10, against the same live rules L and the
+S&P 500 with dividends, on March 2012 to November 2026 and on 2020 onward. Part B: the 17 and L, alone and in
+halves, 18 + 153 = 171 books, chosen on 2012-2019 and judged once from 2020. The reality check covers the 17; the
+deflated Sharpe counts 171 + the 221 books of earlier stages.
+
+**Expected, written now:** value (EY, BM, AM, EX, VM) behind the S&P 500, as value was for most of 2012-2020; GP and QX near
+it or ahead, because they lean to large profitable technology companies; SU and SM a little ahead of equal weight and
+behind the S&P 500; no reality check under 0.10. The most likely false positive is a size-weighted quality book: it
+would win by holding the largest companies, not by its rule. ALL is shown beside them for that reason.
+Nothing goes live from this stage, and no strategy or rule is added after a result is seen.
+
+### Stage 11 results (25 Dec 2026)
+
+136 runs of the 17 (four start dates, two costs); L and F2 as in stage 10's correction, from March 2012.
+
+**Checks, before any result was read.** (1) ALL against SPY failed at first: correlation 0.984, 1.5 points a year behind.
+Chesapeake was 14% of the index: its 200-for-1 consolidation of 2020 is not in the store, because the company has left the
+market, and the float rule only looked for values too low. Rule added: for a company without dividend or split
+rows, a value above eight times its float is rebuilt too (Chesapeake 200 times, Peabody 14; no such company
+is between six and fourteen). All was then rerun. ALL now matches SPY at **0.9995** over 176 months, 13.96% a year against
+13.83% (the fund charges 0.09%). (2) QX against SPHQ, 128 months: 0.965, passed, but ours returned 16.6% a year and the fund
+13.7%, so QX flatters the real index. EX: Yahoo no longer serves SPVU, so this check **was not made** and EX is not called the
+index; against RPV, another S&P value fund, it is 0.968, 11.6% against 11.7%. (3) Scrambled later prices and
+filings leave the targets unchanged (`tests/test_research_fundamental.py`).
+
+**2 Mar 2012 to 30 Nov 2026, 10 bps, mean of four start dates** (ALL: every member at market value):
+
+| | A year | Max DD | Sharpe | Names | Turnover | vs L (90% range) | Ahead of L | H1 / H2 | vs S&P 500 | Ahead of it | Against L | Against the S&P 500 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| F2 | 18.30% | -31.5% | 0.86 | 20 | 545% | +4.51 (+2.4 to +7.2) | 100% | +2.0 / +7.1 | +4.31 | 91% | better | better |
+| GP | 16.41% | -31.1% | 0.84 | 109 | 17% | +2.61 (-4.0 to +9.2) | 73% | +0.9 / +4.4 | +2.42 | 90% | inconclusive | better |
+| AC | 15.76% | -39.6% | 0.74 | 80 | 64% | +1.96 (-4.8 to +9.1) | 68% | -3.3 / +7.5 | +1.77 | 73% | inconclusive | inconclusive |
+| QX | 15.39% | -31.2% | 0.83 | 100 | 70% | +1.60 (-4.4 to +6.7) | 67% | -0.2 / +3.4 | +1.40 | 86% | inconclusive | inconclusive |
+| GV | 15.35% | -32.6% | 0.83 | 124 | 27% | +1.56 (-4.7 to +6.8) | 65% | +0.2 / +2.9 | +1.36 | 75% | inconclusive | inconclusive |
+| AG | 14.67% | -37.8% | 0.74 | 94 | 77% | +0.88 (-6.0 to +7.0) | 55% | -1.6 / +3.3 | +0.69 | 54% | inconclusive | inconclusive |
+| PY | 14.52% | -45.4% | 0.72 | 167 | 53% | +0.73 (-6.3 to +7.0) | 53% | -0.5 / +1.9 | +0.53 | 52% | inconclusive | inconclusive |
+| ALL | 14.12% | -33.6% | 0.77 | 499 | 12% | +0.32 (-5.5 to +5.5) | 54% | -0.7 / +1.3 | +0.13 | 88% | inconclusive | inconclusive |
+| **S&P 500 with dividends** | 13.99% | -33.7% | 0.77 | | | | | | | | | |
+| **L, the live rules** | 13.79% | -34.1% | 0.70 | 20 | 475% | | | | -0.19 | 48% | | inconclusive |
+| CP | 13.47% | -38.6% | 0.79 | 50 | 158% | -0.33 (-6.2 to +4.0) | 37% | +1.0 / -1.6 | -0.52 | 30% | inconclusive | inconclusive |
+| VM | 13.19% | -36.5% | 0.71 | 165 | 222% | -0.61 (-5.2 to +3.9) | 43% | -2.1 / +0.9 | -0.80 | 38% | inconclusive | reject |
+| SM | 13.17% | -36.1% | 0.66 | 126 | 164% | -0.62 (-4.7 to +3.8) | 47% | -1.7 / +0.4 | -0.82 | 43% | inconclusive | reject |
+| TV | 12.60% | -55.0% | 0.59 | 64 | 66% | -1.20 (-8.8 to +6.2) | 40% | -2.1 / -0.3 | -1.39 | 37% | reject | reject |
+| MF | 12.59% | -38.0% | 0.69 | 54 | 52% | -1.20 (-8.1 to +5.1) | 35% | -1.2 / -1.2 | -1.40 | 25% | reject | reject |
+| BM | 12.13% | -45.4% | 0.61 | 183 | 18% | -1.66 (-8.1 to +4.5) | 30% | -3.1 / -0.2 | -1.86 | 25% | reject | reject |
+| EX | 12.04% | -48.6% | 0.58 | 100 | 42% | -1.76 (-9.1 to +5.3) | 33% | -2.3 / -1.2 | -1.95 | 28% | reject | reject |
+| SU | 11.95% | -35.6% | 0.65 | 111 | 156% | -1.84 (-7.5 to +3.1) | 24% | -1.9 / -1.8 | -2.03 | 2% | reject | reject |
+| EY | 11.53% | -49.7% | 0.56 | 166 | 52% | -2.27 (-9.8 to +4.5) | 28% | -3.2 / -1.3 | -2.46 | 21% | reject | reject |
+| AM | 9.75% | -52.3% | 0.47 | 57 | 58% | -4.05 (-11.3 to +3.2) | 18% | -4.7 / -3.4 | -4.24 | 12% | reject | reject |
+| FS | 6.36% | -56.1% | 0.32 | 31 | 84% | -7.44 (-15.5 to -0.1) | 5% | -5.8 / -9.0 | -7.63 | 3% | reject | reject |
+
+**2020 onward:**
+
+| | A year | Max DD | Sharpe | Names | Turnover | vs L (90% range) | Ahead of L | H1 / H2 | vs S&P 500 | Ahead of it | Against L | Against the S&P 500 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| F2 | 21.42% | -31.5% | 0.80 | 20 | 545% | +7.31 (+3.5 to +12.5) | 100% | +6.3 / +8.4 | +7.17 | 88% | better | inconclusive |
+| AC | 21.27% | -39.6% | 0.81 | 80 | 64% | +7.16 (-3.7 to +19.3) | 86% | +14.5 / -0.7 | +7.02 | 93% | inconclusive | inconclusive |
+| GP | 17.92% | -31.1% | 0.72 | 109 | 17% | +3.81 (-10.6 to +15.6) | 65% | +7.3 / -0.1 | +3.67 | 86% | inconclusive | inconclusive |
+| QX | 16.45% | -31.2% | 0.71 | 100 | 70% | +2.34 (-10.2 to +10.5) | 58% | +8.0 / -3.8 | +2.20 | 78% | inconclusive | inconclusive |
+| AG | 16.43% | -37.8% | 0.67 | 94 | 77% | +2.33 (-10.0 to +13.4) | 57% | +8.7 / -4.5 | +2.19 | 61% | inconclusive | inconclusive |
+| GV | 15.62% | -32.6% | 0.67 | 124 | 27% | +1.52 (-10.5 to +10.6) | 54% | +3.9 / -1.2 | +1.37 | 68% | inconclusive | inconclusive |
+| PY | 14.87% | -45.4% | 0.58 | 167 | 53% | +0.77 (-11.4 to +13.1) | 53% | +3.8 / -2.7 | +0.63 | 58% | inconclusive | inconclusive |
+| SM | 14.29% | -36.1% | 0.57 | 126 | 164% | +0.19 (-7.6 to +8.2) | 56% | +0.5 / -0.3 | +0.05 | 60% | inconclusive | inconclusive |
+| ALL | 14.26% | -33.6% | 0.61 | 499 | 12% | +0.15 (-11.7 to +9.4) | 48% | +3.3 / -3.3 | +0.01 | 48% | inconclusive | inconclusive |
+| **S&P 500 with dividends** | 14.25% | -33.7% | 0.62 | | | | | | | | | |
+| VM | 14.13% | -36.5% | 0.60 | 165 | 222% | +0.03 (-8.2 to +7.4) | 51% | -1.3 / +1.5 | -0.11 | 56% | inconclusive | inconclusive |
+| **L, the live rules** | 14.10% | -33.4% | 0.57 | 20 | 475% | | | | -0.14 | 52% | | inconclusive |
+| TV | 12.99% | -53.2% | 0.48 | 64 | 66% | -1.12 (-13.5 to +13.2) | 48% | -1.1 / -1.2 | -1.26 | 52% | reject | inconclusive |
+| BM | 12.48% | -45.4% | 0.50 | 183 | 18% | -1.62 (-12.6 to +9.6) | 42% | -2.0 / -1.3 | -1.76 | 44% | reject | inconclusive |
+| CP | 11.82% | -38.6% | 0.54 | 50 | 158% | -2.29 (-14.5 to +5.7) | 25% | +0.1 / -5.0 | -2.43 | 21% | inconclusive | reject |
+| EY | 11.62% | -49.7% | 0.45 | 166 | 52% | -2.48 (-14.6 to +10.5) | 39% | -2.1 / -3.0 | -2.62 | 40% | reject | inconclusive |
+| SU | 11.46% | -35.6% | 0.50 | 111 | 156% | -2.65 (-14.6 to +6.0) | 28% | +1.2 / -6.9 | -2.79 | 5% | inconclusive | reject |
+| EX | 11.30% | -48.6% | 0.44 | 100 | 42% | -2.80 (-14.9 to +10.1) | 37% | -3.1 / -2.5 | -2.95 | 38% | reject | inconclusive |
+| MF | 11.22% | -38.0% | 0.49 | 54 | 52% | -2.88 (-15.8 to +8.0) | 31% | +0.7 / -6.8 | -3.02 | 26% | inconclusive | reject |
+| AM | 10.01% | -49.9% | 0.39 | 57 | 58% | -4.10 (-15.9 to +8.8) | 31% | -2.2 / -6.2 | -4.24 | 32% | reject | reject |
+| FS | 3.47% | -54.5% | 0.15 | 31 | 84% | -10.63 (-22.9 to +2.7) | 10% | -9.4 / -12.1 | -10.77 | 12% | reject | reject |
+
+Best of 17 against luck (reality check): GP, p = 0.59 against L and 0.65 against the S&P 500; 2020 onward AC, 0.44 and 0.42.
+
+**Part A.** None of the 17 is better than the live rules by the rule set beforehand. One, GP, passes against the S&P 500
+(+2.4 points, both halves, 90% of draws), and the luck check says the best of 17 useless rules would do as well 65% of the time.
+
+- **Value lost.** All of EY, BM, AM, MF, EX and TV returned 1.4 to 4.2 points a year less than the S&P 500, and all but MF
+  fell 45-55% against its 34%.
+- **Quality was ahead:** GP, GV and QX by 1.4 to 2.4 points at the index's risk, trading 17-70% a year against the live
+  book's 475%. But GP held 30% on average in six companies (Amazon, Nvidia, Apple, Meta, Microsoft, Alphabet),
+  the index 18%. With the six left out of both (a check, not a strategy), GP leads by 0.9 points, not 2.2.
+- **Earnings surprises did not work** in large companies: SU is 2 points behind the S&P 500 and ahead in 2% of draws. Adding six-month
+  momentum (SM) is no better than L. Filings come after the announcement, so a test on announcement dates could differ.
+- **AC** leads since 2020 (21.3% a year) after trailing before (152nd of 171 books in 2012-2019). Its largest gains
+  came from Amazon, Micron and oil producers, whose heavy depreciation reads as low accruals.
+- **FS** was the worst. Held for a month instead of a year, the companies scoring 8-9 returned 3.2% a year and the whole
+  cheapest fifth 10.7%, so the score itself hurt. Few score that high (one to six in the four months looked at).
+- The payout leg helps the Conservative Formula (CP 13.5%, stage 10's CF 12.0% over the same months); it still trails the S&P 500.
+
+**Part B.** 107 of 171 books kept within the drawdown limit. Chosen on 2012-2019: GP + GV, 15.1% a year against L's 13.5%. From 2020:
+16.9% against 14.1%, Sharpe 0.71 against 0.57, a smaller fall, ahead at all four start dates and at 20 bps. It **fails** on one count: ahead in
+61% of draws, not 90%. 15th of 171 after 2020. Rank correlation of the 171 between the periods: 0.48 on return and 0.55
+on Sharpe (0.24 and 0.00 in stage 10): which of these books did better carried over more than among the price-only ones.
+
+**Against what was expected.** Right: value behind, GP and QX ahead, no reality check under 0.10, and the size-weighted quality book
+as the likely false positive. Wrong: SU below equal weight, not above; AC and AG ahead of the index.
+
+**Reading.** Nothing here replaces the live book. Gross profitability is the only new lead, and it is weak: large companies
+explain more than half of its lead. F2 stays ahead of all 17 (18.3% a year).
+
+**Known weaknesses, left as registered.** Before tax: a book that trades 17% a year would keep more of its gain than one that
+trades 475%, and no row shows it. Gross profit is known for 66-74% of non-financial members. Rules mostly from memory. Sector labels are
+today's. DuPont to Aug 2017 has no price. S&P 500 only. One sample of 14.7 years, in which a few technology companies led.

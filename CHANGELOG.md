@@ -3,7 +3,9 @@
 ## Unreleased: takeovers, and the full audit
 
 - Portfolio's shadow books show the size-weighted book twice: reset twice a year, as the live book is, and reset every month. The second counts from January 2027. Neither is traded.
+- Seventeen published value, quality and earnings strategies were tested on the S&P 500 since 2012, on the figures companies filed with the SEC as they were known on each date; none beats the live rules by the test set beforehand (docs/MOMENTUM_PREREG.md, stage 11). The live book is unchanged.
 - Sixteen published long-only strategies and their 136 half-and-half pairs were tested on the S&P 500 since 2011; none beats the live rules by the test set beforehand (docs/MOMENTUM_PREREG.md, stage 10). The live book is unchanged.
+- BB&T, Ingersoll-Rand and DuPont were priced as other companies in the S&P 500's past, because each shares a ticker with a newer one. BB&T and Ingersoll-Rand now read their own history, Dow Chemical is no longer missing, and DuPont before September 2017 has no price. Backtests since 2011 move by less than 0.1 point a year; the track record does not move.
 - The S&P 500 backtest read a month-old member list in 49 of 204 months: a list dated on a weekend month-end was not in force on the Friday before it. Fixed: the month-end backtest since 2011 returns 13.33% a year, not 13.62%. The frozen 2026 months stay as recorded (with the right lists March would read -5.75% for -6.71%, April +13.93% for +13.55%).
 - The old Allergan, Chubb and Johnson Controls were missing from the S&P 500's past, because each shares a ticker with the company that took its name. They are listed again, with their prices: the month-end backtest since 2011 returns 13.27% a year, the other start dates slightly more than before.
 - Configuration's indices and score weights no longer change the model book's plan on Actions and the Dashboard, nor its figures on Portfolio.
