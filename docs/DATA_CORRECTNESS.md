@@ -287,6 +287,14 @@ Nasdaq.com's previous close is not ours (a split that day). Rehearsed on a copy
 of the store with Yahoo cut to 8 of 1,502 for 23 Dec: 1,482 of 1,489 filled in
 under 3 minutes, one close (JBLU, a cent) different from Yahoo's.
 
+**When Nasdaq.com has the day.** 24 Dec 2026 (early close, 18:00 UTC): 0 of 21 members at
+00:03 UTC, 20 of 21 at 03:09 UTC. The nightly run started at 02:47 UTC, so on some nights
+the first run may be too early for this fallback and the next one fills the session.
+
+**24 Dec 2026, every member.** 1,491 of 1,502 members served by both: all within 0.5% of
+Nasdaq.com's close, 1,486 within 0.01%; the other five are half a cent of rounding. Of the 11
+left, seven had stopped trading (DV, HLX, HZO, IRDM, ITGR, MKTX, OGN); CFR, IBOC, MOG-A and TXCP have our close and no second source.
+
 **The weekly cross-check** failed in November on former members compared after they
 left the index, some under a reused ticker (WOLF, PARA, SPWR). It now stops
 where the price audit does, and compares a former member on one share basis (RC,
