@@ -581,7 +581,7 @@ def _reset_screener_filters() -> None:
 
 
 @st.cache_data(show_spinner=False, ttl=3600)
-def _new_high_counts(_key: str, _prices: pd.DataFrame) -> pd.DataFrame:
+def _new_high_counts(key: str, _prices: pd.DataFrame) -> pd.DataFrame:
     return new_extreme_counts(_prices)["high"]
 
 

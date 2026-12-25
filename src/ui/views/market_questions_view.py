@@ -146,7 +146,7 @@ def _inputs_key(px: pd.DataFrame, bench: pd.Series, size: dict[str, pd.Series],
 
 
 @st.cache_data(show_spinner=False, ttl=3600)
-def _answers(_key: str, _prices: pd.DataFrame, _industry: pd.Series, _bench: pd.Series,
+def _answers(key: str, _prices: pd.DataFrame, _industry: pd.Series, _bench: pd.Series,
              _size: dict[str, pd.Series]):
     breadth = mq.breadth_answer(_prices, _bench)
     share = mq._share_above_ema(_prices, 200)
@@ -356,7 +356,7 @@ def size_trend_html(bench: pd.Series, size: dict[str, pd.Series]) -> str:
 
 
 @st.cache_data(show_spinner=False, ttl=3600)
-def _chart_series(_key: str, _prices: pd.DataFrame, _bench: pd.Series):
+def _chart_series(key: str, _prices: pd.DataFrame, _bench: pd.Series):
     """The series behind the Breadth charts, computed once per price set."""
     share200 = mq._share_above_ema(_prices, 200).dropna()
     nnh = mq._net_new_highs(_prices).dropna()
@@ -674,7 +674,7 @@ def leaders_section_html(ld: mq.Leaders, months: pd.DataFrame) -> str:
 
 
 @st.cache_data(show_spinner=False, ttl=3600)
-def _leaders_full(_key: str, _prices: pd.DataFrame, _industry: pd.Series, _bench: pd.Series,
+def _leaders_full(key: str, _prices: pd.DataFrame, _industry: pd.Series, _bench: pd.Series,
                   _size: dict[str, pd.Series]):
     return (mq.leaders_answer(_prices, _industry, _bench, _size),
             mq.industry_months(_prices, _industry, _bench))
