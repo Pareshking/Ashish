@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased: phones
+
+- Monthly returns (Portfolio, Backtest) and the index table (Breadth) scroll sideways on a phone; the later months were cut off and could not be reached. The series name stays in view.
+- Backtest's Calendar years shows its figures on a phone instead of an empty table.
+- Configuration no longer slides sideways.
+
 ## Unreleased: every member checked against Nasdaq, four data faults mended
 
 - Wrong all-time highs after a split: SanDisk (SNDK) showed 2,354 against a true 294, SiTime (SITM) 902 against 301. A split now restates the high.

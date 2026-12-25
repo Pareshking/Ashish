@@ -1504,6 +1504,9 @@ def inject_custom_css() -> None:
                 display: inline-flex; align-items: center; justify-content: center;
                 min-width: 44px !important; min-height: 44px !important; margin: -14px;
             }
+            /* That hit area reaches 28px past a label that fills the screen, and
+               the page then slid sideways (Configuration, 25 Dec 2026). */
+            [data-testid="stWidgetLabel"] { padding-right: 14px; }
             /* Every control a finger has to hit is at least 44px tall (design
                audit, 8 Nov 2026: pills and segmented controls measured 32px on
                every page, inputs 38px). The visible pill keeps its size; the
