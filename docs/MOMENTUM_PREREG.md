@@ -1820,3 +1820,163 @@ year and the live rules 12.99%, against 13.55% for the S&P 500 with dividends ov
 (first run: 13.53% against 13.85%). Before tax, on this history, the live rules trail the index
 fund by about half a point a year, with a similar worst fall (-34.1% against -33.7%). 20 bps gaps
 and the halves are in the runs' reports and agree with the table.
+
+---
+
+## Stage 10: published long-only strategies, as published, and their combinations (written 25 Dec 2026, before any run)
+
+Owner, 25 Dec 2026: "I would suggest different Backtest combinations for long only portfolio", then "Let's have
+multiple strategies tested based on research papers, books, blogs etc". Stages 1 to 9 bolted ideas onto the live
+book (20 names, equal weight, our score and filters). This stage runs other people's strategies with their own
+ranking, number of stocks and weights. Script: `scripts/research_published.py`.
+
+**Common to all.** Point-in-time S&P 500 members; closes with dividends; signal at the month's last session less
+0, 5, 10 or 15 sessions, fill at the next close; 10 bps a round trip, 20 bps beside it; long-only, no leverage;
+first fill and end date as stage 1. A quarterly strategy signals in February, May, August and November. A name needs
+90% of its look-back priced and a close within five sessions. "Size" is the 63-session mean traded value (no dated
+market caps in the store); a size-weighted name is capped at 15%. Months are 21 sessions, a year 252. A name whose
+prices stop is held at its last price to the next rebalance. Money not in stocks earns nothing, except in DM.
+
+**Where each rule comes from:** [doc] = checked earlier in this file or RESEARCH_FILTERS.md; [read] = read on
+25 Dec 2026; [memory] = not re-read (Alpha Architect and S&P refused automated reading). What is ours is said.
+
+| | Strategy | Rule as run |
+|---|---|---|
+| JT | Jegadeesh & Titman 1993, in today's usual 12-1 form [memory] | 12-month return to a month ago; top tenth; equal weight; monthly |
+| JTV | The same, weighted by size, as French's portfolios are [memory] | as JT, size weights |
+| GH | George & Hwang 2004, 52-week high [memory] | close / highest close of 252 sessions; top 30%; equal weight; six monthly tranches, each held six months |
+| NM | Novy-Marx 2012 [doc C20: horizon; portfolio memory] | return from 12 to 7 months ago (252 to 126 sessions); top fifth; size weights; monthly |
+| RM | Blitz, Huij & Martens 2011, residual momentum [doc C01] | S1's residual score alone; top tenth; equal weight; monthly |
+| QM | Gray & Vogel 2016, *Quantitative Momentum* [memory] | top tenth by 12-1 return, then the smoother half by information discreteness; equal weight; quarterly |
+| CL | Clenow 2015, *Stocks on the Move* [doc; the book was not read] | annualised slope of a 90-session log regression x R-squared; not below the 100-session average, no one-day move over 15% in 90 sessions; top fifth, bought from the top until the money runs out, each sized at 0.1% / average daily move (20 sessions, closes only); no new names while the S&P 500 is under its 200-session average. Monthly here, weekly in the book |
+| CF | Blitz & van Vliet 2018, the Conservative Formula [read, search summary: 1,000 largest, calmer 500 by three-year volatility, best 100, equal weight, quarterly] | the calmer half by 756-session volatility (at least 90% of it, else of what is on file from 504), then the best 50 by 12-1 return. **No net payout yield in the store, so one of its three legs is missing** |
+| LV | S&P 500 Low Volatility index [memory] | 100 lowest by 252-session volatility; weights 1 / volatility; quarterly |
+| TF | Han, Zhou & Zhu 2016, trend factor [doc C19, search summary] | each month regress the members' returns on moving averages / price (3, 5, 10, 20, 50, 100, 200, 400 sessions) a month earlier; forecast = the mean of the last 12 months' coefficients (at least 6) x today's averages; top fifth; equal weight; monthly. The paper's longer averages need history we lack |
+| MAD | Avramov, Kaplanski & Subrahmanyam 2021 [doc C18] | 21- / 200-session average; top tenth; equal weight; monthly |
+| SEC | Faber 2010 sector rotation [read: Quantpedia] | the three GICS sectors with the best 12-month return, a third each, size weights inside; monthly. The page uses ten sector ETFs; ours are built from members, with today's sector labels |
+| TSM | Time-series momentum in stocks: Lim, Wang & Yao 2018 [doc C09] | every member whose 12-month return beats T-bills; equal weight; monthly |
+| DM | Antonacci 2014, dual momentum's two tests, on stocks [read: summary] | JT while the S&P 500's 12-month return beats T-bills, else T-bills. The book rotates indices; this is our adaptation |
+| FL | Foltice & Langer 2015 [read: CXO Advisory] | 8 best by six-month return; equal weight; replaced twice a year (May and November signals). They tested NYSE stocks, 5 to 8 names |
+| JTM | Momentum then minimum variance, after Keller, Butler & Kipnis 2015 [read: summary; theirs is on asset classes] | JT's names, long-only minimum-variance weights (Ledoit-Wolf covariance, 252 sessions), 15% cap; monthly |
+
+**Not run, and why:** seasonality (Heston & Sadka; Keloharju et al.) needs up to 20 years of history before 2011;
+the store has three. Earnings, value and quality strategies need dated fundamentals. Antonacci's own index rotation
+needs foreign and bond indices and is not a stock portfolio.
+
+**Checks before the results are read:** LV against the real ETF (SPLV) and JTV against the real momentum ETF (MTUM), monthly
+returns from Yahoo; LV's correlation must be 0.95 or its row is not reported as the index's. MTUM's method differs,
+so its figure is only shown. Scrambling every price after the signal must leave the targets unchanged.
+
+### Part A: each strategy against the live rules (L)
+
+Samples and bootstrap as section 3. **Better than the live book** needs all of: ahead on CAGR in both halves; ahead
+in at least 90% of draws; ahead at all four offsets; ahead at 20 bps; max drawdown no more than 2 points worse.
+Turnover is reported, not judged: these trade on different calendars, and the 20 bps run charges for it. (This is
+softer than section 3.3, under which F2 failed on turnover alone; F2 is shown beside them, by this rule, so the two
+are not confused.) **Reject** and **inconclusive** as section 3.3. Because 16 are tried at once, the best gap is
+also held against luck: White's reality check (the largest of the 16 re-centred bootstrap gaps); a p-value above
+0.10 means "best of 16 could be luck", whatever its own row says. The same is reported against the S&P 500 with
+dividends, since a book that beats ours but not an index fund is not worth trading.
+
+### Part B: half and half
+
+Every single strategy of part A plus L, and every pair of them at half the money each, set back to half every month
+(costs charged on the drift): 17 + 136 = 153 books. Chosen on 2011-2019 only: the highest CAGR among those whose max
+drawdown is no more than 2 points worse than L's then. Judged once on 2020 onward by stage 2's rule, against L.
+The rank correlation of all 153 between the two periods is reported: near zero means that choosing by past return
+does not work here, however good the chosen one looks. The deflated Sharpe ratio counts 153 + the 48 of stage 2 + 20
+others tried. F2 and the S&P 500 Momentum index method are left out of the choice and shown beside it: their results
+on the whole period are already known.
+
+**Expected, written now:** equal-weight decile books near the equal-weight S&P 500 (about 12%); size-weighted ones
+higher, because the largest companies led; LV and CF calmer and lower; FL erratic; no reality check under 0.10.
+Nothing goes live from this stage. No strategy, pair or rule is added after a result is seen.
+
+### Stage 10 results (25 Dec 2026)
+
+128 runs of the 16 strategies (four start dates, two costs), and L, base and F2 rerun on the same store.
+
+**Checks.** LV against SPLV, 185 months: correlation 0.995, 10.8% a year against 10.1% (the fund charges a fee).
+JTV against MTUM, 162 months: 0.89, 17.7% against 14.0%; another method, as said. Prices after the signal do not
+change any strategy's targets (`tests/test_research_published.py`). 5 Nov 2026 (JTV -14%, FL -17%) is real: ten
+chip and storage stocks fell 10-22% on a day the S&P 500 lost 4.4%.
+
+**2 Mar 2011 to 30 Nov 2026, 10 bps, mean of four start dates:**
+
+| | A year | Max DD | Sharpe | Names | Turnover | vs L (90% range) | Ahead of L | H1 / H2 | vs S&P 500 | Against L |
+|---|---|---|---|---|---|---|---|---|---|---|
+| FL | 19.60% | -58.2% | 0.66 | 8 | 178% | +6.59 (-0.3 to +19.4) | 94% | +8.7 / +4.4 | +6.04 | inconclusive |
+| F2 | 16.94% | -31.5% | 0.81 | 20 | 547% | +3.93 (+2.1 to +6.6) | 100% | +1.3 / +6.7 | +3.39 | better |
+| JTV | 15.60% | -46.2% | 0.60 | 50 | 364% | +2.59 (-3.6 to +12.5) | 81% | +0.7 / +4.5 | +2.04 | inconclusive |
+| **S&P 500 with dividends** | 13.55% | -33.7% | 0.73 | | | | | | | |
+| **L, the live rules** | 13.01% | -34.1% | 0.67 | 20 | 473% | | | | -0.55 | |
+| RM | 12.67% | -37.4% | 0.61 | 49 | 385% | -0.33 (-4.3 to +3.4) | 44% | -0.1 / -0.5 | -0.88 | reject |
+| JT | 12.63% | -37.2% | 0.58 | 50 | 377% | -0.38 (-4.2 to +4.1) | 46% | -0.7 / -0.1 | -0.93 | reject |
+| NM | 12.23% | -38.9% | 0.53 | 100 | 395% | -0.78 (-6.9 to +7.0) | 50% | -1.6 / +0.1 | -1.33 | inconclusive |
+| MAD | 11.93% | -36.2% | 0.57 | 50 | 414% | -1.08 (-4.0 to +2.2) | 31% | +0.1 / -2.3 | -1.63 | inconclusive |
+| CF | 11.86% | -34.9% | 0.68 | 50 | 188% | -1.15 (-6.9 to +2.8) | 25% | +1.0 / -3.4 | -1.70 | inconclusive |
+| SEC | 11.84% | -33.7% | 0.59 | 127 | 325% | -1.17 (-6.7 to +4.2) | 35% | -4.8 / +2.7 | -1.71 | inconclusive |
+| GH | 11.75% | -36.8% | 0.68 | 315 | 121% | -1.25 (-6.1 to +2.0) | 20% | +0.5 / -3.1 | -1.80 | reject |
+| TSM | 11.70% | -37.0% | 0.66 | 330 | 183% | -1.31 (-6.3 to +2.2) | 22% | -0.1 / -2.5 | -1.86 | reject |
+| LV | 11.08% | -35.5% | 0.71 | 100 | 64% | -1.93 (-8.5 to +2.2) | 17% | +1.5 / -5.4 | -2.48 | reject |
+| QM | 10.35% | -40.2% | 0.47 | 25 | 245% | -2.66 (-7.1 to +2.6) | 22% | -2.1 / -3.2 | -3.20 | reject |
+| DM | 9.54% | -41.6% | 0.47 | 44 | 358% | -3.47 (-7.8 to +1.2) | 12% | -3.0 / -4.0 | -4.02 | reject |
+| TF | 9.06% | -38.3% | 0.45 | 99 | 763% | -3.95 (-10.0 to +1.2) | 10% | -2.2 / -5.7 | -4.49 | reject |
+| CL | 8.61% | -33.8% | 0.45 | 12 | 473% | -4.40 (-9.3 to -0.4) | 4% | -2.3 / -6.5 | -4.94 | reject |
+| JTM | 8.48% | -36.5% | 0.48 | 19 | 632% | -4.53 (-10.1 to -0.7) | 2% | -0.5 / -8.6 | -5.08 | reject |
+
+**2020 onward:**
+
+| | A year | Max DD | Sharpe | Names | Turnover | vs L (90% range) | Ahead of L | H1 / H2 | vs S&P 500 | Against L |
+|---|---|---|---|---|---|---|---|---|---|---|
+| F2 | 21.41% | -31.5% | 0.80 | 20 | 547% | +7.31 (+3.5 to +12.5) | 100% | +6.3 / +8.4 | +7.17 | better |
+| JTV | 18.98% | -46.2% | 0.59 | 50 | 364% | +4.88 (-8.6 to +25.8) | 76% | +1.0 / +9.2 | +4.73 | inconclusive |
+| FL | 18.95% | -58.2% | 0.55 | 8 | 178% | +4.85 (-8.6 to +32.5) | 80% | +2.6 / +7.4 | +4.71 | inconclusive |
+| SEC | 16.83% | -33.7% | 0.67 | 127 | 325% | +2.73 (-9.5 to +12.9) | 65% | +4.7 / +0.5 | +2.58 | inconclusive |
+| JT | 14.29% | -36.9% | 0.52 | 50 | 377% | +0.18 (-7.8 to +8.8) | 54% | +0.5 / -0.2 | +0.04 | inconclusive |
+| **S&P 500 with dividends** | 14.25% | -33.7% | 0.62 | | | | | | | |
+| **L, the live rules** | 14.10% | -33.4% | 0.57 | 20 | 473% | | | | -0.15 | |
+| RM | 13.40% | -37.4% | 0.51 | 49 | 385% | -0.70 (-8.3 to +6.8) | 43% | +0.7 / -2.4 | -0.84 | inconclusive |
+| NM | 13.24% | -38.9% | 0.47 | 100 | 395% | -0.86 (-14.1 to +14.4) | 53% | -2.0 / +0.3 | -1.00 | inconclusive |
+| MAD | 11.91% | -36.2% | 0.46 | 50 | 414% | -2.19 (-7.9 to +4.0) | 31% | +0.9 / -5.6 | -2.33 | inconclusive |
+| DM | 10.95% | -36.1% | 0.43 | 44 | 358% | -3.15 (-11.9 to +5.5) | 31% | -5.2 / -0.9 | -3.30 | reject |
+| TSM | 10.93% | -37.0% | 0.49 | 330 | 183% | -3.17 (-13.4 to +4.0) | 21% | -0.6 / -6.1 | -3.31 | reject |
+| QM | 10.28% | -40.2% | 0.38 | 25 | 245% | -3.82 (-13.3 to +6.7) | 30% | -1.6 / -6.3 | -3.97 | reject |
+| GH | 10.02% | -36.8% | 0.45 | 315 | 121% | -4.08 (-14.5 to +2.1) | 12% | -1.6 / -6.9 | -4.22 | reject |
+| CF | 10.01% | -34.9% | 0.45 | 50 | 188% | -4.09 (-17.7 to +3.7) | 15% | -1.8 / -6.7 | -4.24 | reject |
+| CL | 8.42% | -27.9% | 0.36 | 12 | 473% | -5.68 (-15.0 to +1.6) | 10% | +2.5 / -14.3 | -5.82 | reject |
+| TF | 7.27% | -38.3% | 0.29 | 99 | 763% | -6.83 (-18.2 to +2.3) | 11% | -3.8 / -10.2 | -6.97 | reject |
+| LV | 7.18% | -35.5% | 0.32 | 100 | 64% | -6.92 (-20.8 to +0.7) | 6% | -2.6 / -11.7 | -7.07 | reject |
+| JTM | 4.91% | -36.0% | 0.19 | 19 | 632% | -9.19 (-21.1 to -1.4) | 3% | -11.3 / -6.8 | -9.33 | reject |
+
+Best of 16 against luck (reality check): FL, p = 0.34 against L and 0.38 against the S&P 500; 2020 onward JTV,
+0.79 and 0.78.
+
+**Part A.** None of the 16 is better than the live rules by the rule set above. Fourteen returned less than L over
+the whole period, and less than the S&P 500. The two that returned more:
+
+- **FL** (eight stocks): +6.6 points a year, and a fall of 58%. It fails on drawdown alone. Eight stocks, one
+  sample; the luck check says one in three.
+- **JTV** (momentum weighted by size): +2.6 points and a fall of 46%, ahead in 81% of draws.
+
+JT and JTV hold the same 50 stocks; size weights add 3.0 points. F2 and base rank the same way; size weights add 4.0.
+But NM is size-weighted too and trails, so size weights are not enough alone. **F2 reads "better" here only because
+this stage does not judge turnover; its figures were known before, and it is still ahead of the S&P 500 in 88% of
+draws, not 90%.**
+
+**Part B.** Of 153 books, 67 kept within the drawdown limit in 2011-2019. The choice was LV + FL: 17.5% a year
+against L's 12.2% then. From 2020: 14.9% against 14.1% for L (S&P 500 14.25%), Sharpe 0.56 against 0.57, ahead in
+62% of draws, behind at two of four start dates, 32nd of 153. **Fails.** Its deflated Sharpe of 0.98 (221 tried)
+says 2011-2019 was not luck by that measure; it still did not carry over. Rank correlation of the 153 between the
+periods: 0.25 on return, **0.00 on Sharpe**: which combination looked best before 2020 said nothing about risk-adjusted
+return after it.
+
+**Against what was expected.** Right: equal-weight books near 12%, LV calmer in name and lower, no reality check
+under 0.10. Wrong: LV fell 35.5%, no less than the index.
+
+**Reading.** There is no published price-only rule here to replace the live book with, alone or in pairs. The one
+lead stays F2, tracked monthly from January 2027 (TODO B69).
+
+**Known weaknesses, left as registered.** CL has no cap: with a takeover target pinned in price it once held 53% in
+one stock (CPGX, May 2016), and it held 89% in stocks on average. CF lacks its payout leg, so its result is not the
+Conservative Formula's. QM, GH and JTV rules are from memory. Sector labels are today's. S&P 500 only.

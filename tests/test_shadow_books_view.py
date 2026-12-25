@@ -14,7 +14,7 @@ def test_shadow_books_frame_reads_every_shadow(tmp_path):
     df, totals = shadow_books_frame(str(tmp_path))
     assert list(df.columns) == ["Live book", *[n for _p, _f, n in SHADOW_BOOKS], "S&P 500"]
     assert list(df.index) == ["2026-10", "2026-11"]
-    assert abs(totals["F2: size-weighted book"] - (1.03 * 0.98 - 1)) < 1e-12
+    assert abs(totals["F2: size-weighted, reset twice a year"] - (1.03 * 0.98 - 1)) < 1e-12
     assert abs(totals["Live book"] - (1.01 * 1.02 - 1)) < 1e-12
 
 
@@ -25,7 +25,7 @@ def test_no_shadow_files_is_empty(tmp_path):
 
 def test_the_committed_shadows_load():
     df, totals = shadow_books_frame(".")
-    assert len(df.columns) == 5 and len(df) >= 10
+    assert len(df.columns) == 6 and len(df) >= 10
 
 
 def test_render_has_no_period_fstring_format():
@@ -33,3 +33,16 @@ def test_render_has_no_period_fstring_format():
     src = open("src/ui/views/track_record_view.py", encoding="utf-8").read()
     body = src[src.index("def render_shadow_books"):]
     assert "freq='M'):%" not in body
+
+
+def test_the_two_size_weighted_books_differ_only_in_how_they_hold():
+    import scripts.update_shadow_f2 as u
+    from src.engine.track_record import TRACK_RECORD_CONFIG as cfg
+    assert u.holding_rules(cfg, monthly=True) == {}               # back to target every month
+    live = u.holding_rules(cfg, monthly=False)
+    assert live["hold_cap"] == cfg["hold_cap"] and live["weight_reset_months"] == (3, 9)
+    a, b = (json.load(open(f"data/{f}"))["months"] for f, _from, _m in u.BOOKS)
+    # The live rules part from a monthly reset at the 30 Nov 2026 signal, not before.
+    for k in (k for k in a if k <= "2026-11"):
+        assert a[k]["f2_book"] == b[k]["f2_book"]
+    assert all(r["replayed"] for k, r in b.items() if k < "2027-01")

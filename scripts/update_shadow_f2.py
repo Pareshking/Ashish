@@ -1,6 +1,16 @@
-"""Forward shadow of F2, the size-weighted book, beside the live book (owner, 11 Nov 2026).
+"""Forward shadows of F2, the size-weighted book, beside the live book.
 
     python scripts/update_shadow_f2.py
+
+Two books, one ledger each:
+
+- data/shadow_f2.json (owner, 11 Nov 2026): twice-a-year resets, as below.
+- data/shadow_f2_monthly.json (owner, 25 Dec 2026, "Keep, track monthly"): the
+  same targets, but every holding goes back to its target every month. This is
+  the version the study measured at 16.92% a year; the first is stage 4's F2d.
+  The two are the same book up to the 30 Nov 2026 signal, before which the live
+  rules reset monthly too, so they part in December 2026. That month was nearly
+  over when this began: evidence starts in January 2027.
 
 F2 (docs/MOMENTUM_PREREG.md, stage 3): the record's pinned configuration
 (track_record.TRACK_RECORD_CONFIG, every forward-dated rule included, so from
@@ -40,11 +50,29 @@ from src.loaders import price_store as ps  # noqa: E402
 from src.loaders.indices_loader import fetch_indices_data  # noqa: E402
 
 RECORD = os.path.join(ROOT, "data", "track_record.json")
-OUT = os.path.join(ROOT, "data", "shadow_f2.json")
-LIVE_FROM = "2026-11"
+# file, first month that counts as evidence, True = back to target every month
+BOOKS = (
+    ("shadow_f2.json", "2026-11", False),
+    ("shadow_f2_monthly.json", "2027-01", True),
+)
+RULES = {
+    False: "the record's configuration with traded-value target weights (63 sessions), stock cap 15%",
+    True: "the record's configuration with traded-value target weights (63 sessions), stock cap 15%, "
+          "every holding back to its target every month",
+}
 
 
-def f2_book() -> pd.Series:
+def holding_rules(cfg: dict, monthly: bool) -> dict:
+    """The live book's rules between resets, or none of them (a monthly reset)."""
+    if monthly:
+        return {}
+    return dict(hold_cap=cfg.get("hold_cap"), hold_cap_from=cfg.get("hold_cap_from"),
+                buy_size=cfg.get("buy_size"),
+                weight_reset_months=tuple(cfg.get("weight_reset_months") or ()) or None,
+                min_buy=cfg.get("min_buy"), min_buy_from=cfg.get("min_buy_from"))
+
+
+def f2_books() -> dict[bool, pd.Series]:
     syms = fetch_indices_data()["Symbol"].tolist()
     _frames, deep = price_source.load(syms)
     start = systems.inception(SYSTEM_750)
@@ -57,53 +85,53 @@ def f2_book() -> pd.Series:
     from src.core.config import BENCHMARK_SYMBOL
     bench = benchmark_store.history("max", BENCHMARK_SYMBOL).loc[:as_of]
     cfg = TRACK_RECORD_CONFIG
-    result = run_backtest(
-        f"shadow_f2_{as_of:%Y%m%d}_{months}", deep,
+    return {monthly: calendar_month_returns(run_backtest(
+        f"shadow_f2_{as_of:%Y%m%d}_{months}{'_monthly' if monthly else ''}", deep,
         top_n=cfg["top_n"], rebal_freq=cfg["rebal_freq"], ema_period=cfg["ema_period"],
         high_pct=cfg["high_pct"], weight_method="Traded Value", _research_size=size,
         config_weights=cfg["config_weights"], cost_bps=cfg["cost_bps"], buffer_n=cfg["buffer_n"],
         members_only_scoring_from=cfg.get("members_only_scoring_from"),
         ema_warmup_from=cfg.get("ema_warmup_from"), pinned_from=cfg.get("pinned_from"),
-        gap_hold_from=cfg.get("gap_hold_from"), min_buy=cfg.get("min_buy"),
-        min_buy_from=cfg.get("min_buy_from"),
-        hold_cap=cfg.get("hold_cap"),
-        hold_cap_from=cfg.get("hold_cap_from"), buy_size=cfg.get("buy_size"),
-        weight_reset_months=tuple(cfg.get("weight_reset_months") or ()) or None,
+        gap_hold_from=cfg.get("gap_hold_from"), **holding_rules(cfg, monthly),
         stock_cap=0.15, sector_cap=cfg["sector_cap"],
         sector_map=record_sector_map(deep.columns), _benchmark_close=bench,
         backtest_months=months, _membership=systems.membership_for(SYSTEM_750), stateful_history=True,
-        history_start=start.start_time, research_label="F2",
-    )
-    return calendar_month_returns(result["equity_curve"])
+        history_start=start.start_time, research_label="F2 monthly" if monthly else "F2",
+    )["equity_curve"]) for _f, _from, monthly in BOOKS}
+
+
+def write(rec: dict, book: pd.Series, name: str, live_from: str, rule: str) -> bool:
+    path = os.path.join(ROOT, "data", name)
+    old = json.load(open(path)) if os.path.exists(path) else {"months": {}, "log": []}
+    out = {"description": "F2 forward shadow (docs/MOMENTUM_PREREG.md stage 3): recorded, not traded",
+           "rule": rule, "live_from": live_from, "months": {}, "log": list(old.get("log") or [])}
+    struck = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    for key in sorted(rec["months"]):
+        p = pd.Period(key, "M")
+        if p not in book.index:
+            print(f"✗ {name}: the replay has no {key}")
+            return False
+        row = {"f2_book": round(float(book.loc[p]), 6), "live_book": rec["months"][key]["strategy"],
+               "benchmark": rec["months"][key]["benchmark"], "replayed": key < live_from}
+        out["months"][key] = settle(key, row, (old.get("months") or {}).get(key), out["log"], struck,
+                                    figure="f2_book", record="live_book")
+    tot = lambda f: math.prod(1 + r[f] for r in out["months"].values()) - 1  # noqa: E731
+    out["totals"] = {k: round(tot(k), 6) for k in ("live_book", "f2_book", "benchmark")}
+    with open(path, "w") as fh:
+        json.dump(out, fh, indent=1)
+    for k, r in out["months"].items():
+        print(f"  {k}  live {r['live_book']:+.2%}  F2 {r['f2_book']:+.2%}  S&P 500 {r['benchmark']:+.2%}")
+    t = out["totals"]
+    print(f"✓ {name}: live {t['live_book']:+.2%}, F2 {t['f2_book']:+.2%}, S&P 500 {t['benchmark']:+.2%}")
+    return True
 
 
 def main() -> int:
     logging.disable(logging.WARNING)
     rec = json.load(open(RECORD))
-    book = f2_book()
-    old = json.load(open(OUT)) if os.path.exists(OUT) else {"months": {}, "log": []}
-    out = {"description": "F2 forward shadow (docs/MOMENTUM_PREREG.md stage 3): recorded, not traded",
-           "rule": "the record's configuration with traded-value target weights (63 sessions), stock cap 15%",
-           "live_from": LIVE_FROM, "months": {}, "log": list(old.get("log") or [])}
-    struck = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    for key in sorted(rec["months"]):
-        p = pd.Period(key, "M")
-        if p not in book.index:
-            print(f"✗ the F2 replay has no {key}")
-            return 1
-        row = {"f2_book": round(float(book.loc[p]), 6), "live_book": rec["months"][key]["strategy"],
-               "benchmark": rec["months"][key]["benchmark"], "replayed": key < LIVE_FROM}
-        out["months"][key] = settle(key, row, (old.get("months") or {}).get(key), out["log"], struck,
-                                    figure="f2_book", record="live_book")
-    tot = lambda f: math.prod(1 + r[f] for r in out["months"].values()) - 1  # noqa: E731
-    out["totals"] = {k: round(tot(k), 6) for k in ("live_book", "f2_book", "benchmark")}
-    with open(OUT, "w") as fh:
-        json.dump(out, fh, indent=1)
-    for k, r in out["months"].items():
-        print(f"  {k}  live {r['live_book']:+.2%}  F2 {r['f2_book']:+.2%}  S&P 500 {r['benchmark']:+.2%}")
-    t = out["totals"]
-    print(f"✓ {OUT}: live {t['live_book']:+.2%}, F2 {t['f2_book']:+.2%}, S&P 500 {t['benchmark']:+.2%}")
-    return 0
+    books = f2_books()
+    ok = [write(rec, books[monthly], name, live_from, RULES[monthly]) for name, live_from, monthly in BOOKS]
+    return 0 if all(ok) else 1
 
 
 if __name__ == "__main__":

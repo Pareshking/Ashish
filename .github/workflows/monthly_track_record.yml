@@ -54,7 +54,7 @@ jobs:
         id: s1s2
         continue-on-error: true
         run: python scripts/update_shadow_s1s2.py
-      - name: F2 shadow (size-weighted book)
+      - name: F2 shadows (size-weighted book, reset twice a year and monthly)
         id: f2
         continue-on-error: true
         run: python scripts/update_shadow_f2.py
@@ -62,7 +62,7 @@ jobs:
         run: |
           git config --global user.name 'github-actions[bot]'
           git config --global user.email 'github-actions[bot]@users.noreply.github.com'
-          git add data/track_record.json data/shadow_s2.json data/shadow_s1s2.json data/shadow_f2.json data/momentum_health.csv data/momentum_health_latest.json data/momentum_health_check.json data/french_umd.csv
+          git add data/track_record.json data/shadow_s2.json data/shadow_s1s2.json data/shadow_f2.json data/shadow_f2_monthly.json data/momentum_health.csv data/momentum_health_latest.json data/momentum_health_check.json data/french_umd.csv
           if git diff --staged --quiet; then echo "No new month."; exit 0; fi
           git commit -m "chore(data): freeze the closed month into the track record [skip ci]"
           for attempt in 1 2 3; do git push && exit 0; git pull --rebase origin "${GITHUB_REF_NAME}"; sleep 5; done
