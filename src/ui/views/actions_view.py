@@ -176,7 +176,7 @@ def _edit_holdings() -> None:
     with st.container(horizontal=True, vertical_alignment="bottom", key="xw_editbar"):
         st.text_input("Your holdings", key="xw_text",
                       placeholder="Symbols with an optional buy price, e.g. AAPL 230.5, MSFT@410, NVDA",
-                      help="Kept in this browser only, like the watchlist. Nothing is sent to the server.")
+                      help="Saved in this browser only, like the watchlist. The app reads the list while the page is open and does not store it.")
         st.button("Save", type="primary", key="xw_save", on_click=_save_text)
 
 

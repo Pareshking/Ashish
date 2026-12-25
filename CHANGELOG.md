@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased: takeovers, and the full audit
+
+- A stock whose price an agreed cash takeover holds in place (volatility under 5% a year over 42 sessions) is neither bought nor kept, from the 31 Dec 2026 ranking. Its small steady rise scored as momentum: AES sat in the book until its buyout closed. Today it applies to PTC. Past months are unchanged.
+- Actions, Dashboard and Portfolio say what became of a held stock that left the ranking (AES: $15.00 a share in cash, 2 Dec 2026) instead of "Not ranked", and the counts add up. December's return to date moves from 1.886% to 1.872%.
+- The Screener's two filters use closes with dividends, as the book does: eight more S&P 500 stocks pass (CINF, FDS, HUBB, LUV, MDT, MLM, UNP, VICI) and PTC no longer does. No rank and no top-40 place changes.
+- "At all-time high" uses the highest daily close, not the intraday high: 71 S&P 500 stocks, from 61.
+- Stock page on a phone shows its return and drawdown figures again; the chart draws traded prices; chart panes line up by date.
+- Screener Reset holds. Tables sort negative numbers and dates correctly and work from the keyboard.
+- "Industry" reads "Sector" in tables and CSV headers, which is what the data is. Returns say that dividends are included.
+- Eight stocks' wrong closes on nine days (2009-2020) corrected.
+- The S&P 500 backtest no longer holds two share lines of Discovery at once.
+- The nightly job keeps a history Yahoo cuts short, does not store repeated rows after a buyout, checks that held stocks still trade, and one failed step no longer costs the night.
+
 ## Unreleased: phones
 
 - Monthly returns (Portfolio, Backtest) and the index table (Breadth) scroll sideways on a phone; the later months were cut off and could not be reached. The series name stays in view.
@@ -10,7 +23,7 @@
 
 ## Unreleased: figures and labels that were wrong
 
-- Size comparisons set the S&P 400 and 600 (price only) against the S&P 500 with dividends, so even the S&P 500 trailed itself. All are price only now. The S&P 500 also voted twice in "Is the market in an uptrend?".
+- Size comparisons set the S&P 400 and 600 (price only) against the S&P 500 with dividends, so even the S&P 500 trailed itself. All carry dividends now, from the funds SPY, IJH and IJR. The S&P 500 also voted twice in "Is the market in an uptrend?".
 - Breadth charts counted former members (60% above the 200D EMA in one place, 63% in another); both count the ranked stocks. By Index lists the S&P 500, 400 and 600.
 - "The book and the recommendation" named the live book "S&P 500", so its returns read as the index's.
 - The header's 740 is the SPY fund's price, not the index (7,431), and is labelled so.

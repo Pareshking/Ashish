@@ -62,6 +62,12 @@ jobs:
         id: audit
         continue-on-error: true
         run: python scripts/audit_prices.py
+      # A stock in the model book with no fresh close (bought out, halted) needs a
+      # row in data/delistings.csv, or the site carries it as if it still traded.
+      - name: Held stocks that stopped trading
+        id: held
+        continue-on-error: true
+        run: python scripts/check_held_stocks.py
       - name: Commit data
         run: |
           git config --global user.name 'github-actions[bot]'
@@ -110,7 +116,7 @@ jobs:
         if: >-
           steps.audit.outcome == 'failure' || steps.universe.outcome == 'failure' ||
           steps.mcaps.outcome == 'failure' || steps.ath.outcome == 'failure' ||
-          steps.precompute.outcome == 'failure'
+          steps.precompute.outcome == 'failure' || steps.held.outcome == 'failure'
         run: |
-          echo "::error::audit=${{ steps.audit.outcome }} universe=${{ steps.universe.outcome }} ath=${{ steps.ath.outcome }} mcaps=${{ steps.mcaps.outcome }} precompute=${{ steps.precompute.outcome }}; see the artifacts and the log."
+          echo "::error::audit=${{ steps.audit.outcome }} universe=${{ steps.universe.outcome }} ath=${{ steps.ath.outcome }} mcaps=${{ steps.mcaps.outcome }} precompute=${{ steps.precompute.outcome }} held=${{ steps.held.outcome }}; see the artifacts and the log."
           exit 1

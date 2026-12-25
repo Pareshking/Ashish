@@ -1677,3 +1677,23 @@ the mean yearly return falls by more than 0.5 points or the mean maximum drawdow
 more than 2 points deeper. One rule, one threshold, one run.
 
 If adopted it applies from the 31 Dec 2026 signal; frozen months are not restated.
+
+### Result (25 Dec 2026)
+
+Base, 10 bps, yearly return without and with Rule P, by start offset:
+
+| Offset | Off | On |
+|---|---|---|
+| 0 | 13.47% | 13.67% |
+| 5 | 13.23% | 13.28% |
+| 10 | 12.11% | 12.29% |
+| 15 | 12.79% | 12.79% |
+| Mean | 12.90% | 13.01% |
+
+Mean maximum drawdown: -33.76% off, -33.66% on. The bar is passed, so the rule is
+adopted. The difference is too small to be evidence of extra return.
+
+PTC: a $205 cash offer from Schneider Electric announced 5 Oct 2026, seen in search
+results only. So every one of the 47 names was in a deal or left; the weakest evidence is
+PTC's. Limit: the rule needs about two months of pinned prices, so it acts late (AES would
+have been flagged from the end of June 2026; May read 5.09%).
