@@ -478,7 +478,8 @@ def _store_revision() -> str:
 
     parts = []
     root = Path(PRICES_FILE)
-    for path in sorted(list(root.glob("*")) + list(root.glob("daily/*")) + [root.parent / "price_corrections.csv"]):
+    for path in sorted(list(root.glob("*")) + list(root.glob("daily/*")) + [
+            root.parent / "price_corrections.csv", root.parent / "action_corrections.csv"]):
         try:
             st_ = path.stat()
             parts.append(f"{path.name}:{st_.st_mtime_ns}:{st_.st_size}")

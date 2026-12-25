@@ -18,6 +18,12 @@
 - Actions says when an unranked holding last had a price and why it has no rule. Portfolio no longer lists its industry as a dash.
 - Text left over from the Indian site is corrected (index names, universe, benchmark, example symbols, file name).
 
+## Unreleased: older spin-off days
+
+- International Paper: the fall of 2.1% shown for 7 Dec 2026 (DS Smith spin-off) was a rise of 9.5%; Yahoo had not adjusted the earlier prices. Its S&P 500 rank moves from 450 to 374.
+- Ten older spin-offs, two wrong splits and thirteen stock dividends corrected (Expedia, Ventas, RTX, Biogen, Kellogg, Lennar and others), and eight dividend records. Track record and live book unchanged; the 2011-2026 base backtest moves by 0.04 points a year at most.
+- The nightly run names a split that Yahoo records without adjusting the earlier prices.
+
 ## Unreleased: every member checked against Nasdaq, four data faults mended
 
 - Wrong all-time highs after a split: SanDisk (SNDK) showed 2,354 against a true 294, SiTime (SITM) 902 against 301. A split now restates the high.

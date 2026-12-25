@@ -144,6 +144,24 @@ def settled_only(long: pd.DataFrame, target) -> pd.DataFrame:
     return long[keep & long["Date"].isin(sessions)].reset_index(drop=True)
 
 
+def unapplied_splits(stored: pd.DataFrame, fresh: pd.DataFrame, actions: pd.DataFrame) -> list[str]:
+    """Splits newer than the store whose earlier closes Yahoo still returns as
+    they were before the event. Yahoo recorded International Paper's 1.118 for
+    DS Smith on 7 Dec 2026 and never divided the earlier closes; the day's move
+    alone cannot show that, because the true move can hide the split."""
+    if stored.empty or fresh.empty or actions.empty:
+        return []
+    out = []
+    last = stored.sort_values("Date").groupby("Symbol").tail(1).set_index("Symbol")
+    for a in actions[(actions["Split"] > 0) & ((actions["Split"] - 1).abs() > 0.01)].itertuples():
+        if a.Symbol not in last.index or pd.Timestamp(a.Date) <= last.at[a.Symbol, "Date"]:
+            continue
+        f = fresh[(fresh["Symbol"] == a.Symbol) & (fresh["Date"] == last.at[a.Symbol, "Date"])]
+        if len(f) and abs(float(f["Close"].iloc[0]) / float(last.at[a.Symbol, "Close"]) - 1) < RESTATE_TOLERANCE:
+            out.append(f"{a.Symbol} {a.Split:g} on {pd.Timestamp(a.Date).date()}")
+    return sorted(out)
+
+
 def restated(stored: pd.DataFrame, fresh: pd.DataFrame) -> list[str]:
     """Symbols whose overlap closes disagree with what is stored."""
     if stored.empty or fresh.empty:
@@ -265,7 +283,7 @@ def run(backfill: bool = False, now=None) -> int:
                 f" ({len(set(syms) - live)} member(s) without recent prices not counted)")
             return 0
 
-    actions_all = ps.read_actions()
+    actions_all = ps.read_actions(corrected=False)
     if backfill:
         prices, actions = fetch(syms, START)
         prices = settled_only(prices, target)
@@ -291,6 +309,8 @@ def run(backfill: bool = False, now=None) -> int:
             h = settled_only(h, target)
             fresh = ps.normalise(pd.concat([fresh, h], ignore_index=True))
 
+        for s in unapplied_splits(stored, fresh, fresh_actions):
+            log(f"::warning::split recorded but earlier closes not adjusted: {s}; needs a row in data/price_corrections.csv")
         redo = restated(stored, fresh)
         if redo:
             log(f"restated by Yahoo (refetching whole history): {' '.join(redo)}")

@@ -115,7 +115,7 @@ def main() -> int:
     former.loc[blank & former["Status"].isin(["priced", "short"]), "Source"] = "yahoo"
     accepted = prices[prices["Symbol"].isin(keep)]
     written = ps.store(accepted, mt.ny_today())
-    acts = pd.concat([ps.read_actions(), actions[actions["Symbol"].isin(keep)]], ignore_index=True)
+    acts = pd.concat([ps.read_actions(corrected=False), actions[actions["Symbol"].isin(keep)]], ignore_index=True)
     ps.write_actions(acts)
     former.sort_values("Symbol").to_csv(OUT, index=False, date_format="%Y-%m-%d")
     print(former["Status"].value_counts().to_string())

@@ -46,7 +46,8 @@ _Last updated: 2026-12-24_
   "dividend" recorded, and the price still halves; SBRA 2010-11-16 likewise.
   IVT 2021-08-06 is junk from before the listing (zero volume). They cannot
   reach the 12-month ranking or the 6-month backtest; they would reach a long
-  research backtest. Listed in the audit report, not corrected.
+  research backtest. Listed in the audit report; EXPE corrected on 25 Dec 2026
+  ("Older spin-off days"), SBRA not.
 - Nasdaq.com API: a window whose end date is in the past returns no rows;
   windows must end today (handled in both scripts).
 
@@ -255,9 +256,8 @@ before one event. (13 not served: 6 acquired, and seven checked below.) After th
   | REZI 4 Aug 2026 (ADIG) | 22.02-22.05 | 22.06 |
   | SPGI 1 Jul 2026 (MBGL) | 21.78-22.14 | 22.05 |
   | CTVA 1 Oct 2026 (VYLR) | 66.00 | none; first open 66.00 |
-  | IP 7 Dec 2026 (SMDS) | 10.71-10.79 | none; first open 9.62 |
 
-  IP's reference price is not identified (London closed at 10.58 an ADS that day).
+  IP (7 Dec 2026) was in this table by mistake: see "Older spin-off days" below.
   The range is the rounding of Yahoo's three-decimal ratio. An earlier note here
   called Yahoo 1.2-3.8 points off: it set the parent's own day beside the day of a
   holder of both shares, which also carries the spun-off share's first session.
@@ -292,6 +292,77 @@ left the index, some under a reused ticker (WOLF, PARA, SPWR). It now stops
 where the price audit does, and compares a former member on one share basis (RC,
 exactly 10 times apart after a later split). Run from GitHub on 24 Dec it passed:
 Nasdaq.com answers its runners too.
+
+## Older spin-off days (25 Dec 2026, TODO B28)
+
+**Result.** S&P 500 member-days against the CRSP-checked dataset, 2,334,243
+compared: off by more than 0.5 pt 190 before, 177 now; by more than 2 pts 47 and
+37; by more than 5 pts 21 and 14. What is left above 2 pts is mostly method (below),
+one-day bad prints (TODO B57) and a few open cases (TODO B56), not to be driven
+to zero: the dataset counts the spun-off share's first session in the parent's day.
+
+**International Paper, 7 Dec 2026: yesterday's note was wrong.** Yahoo lists the
+1.118 split but never divided the earlier closes by it. The stored 32.73 for 4 Dec
+is the price as traded (committed on 5 Dec, before the event). So the 10.71-10.79
+"implied" value was computed from an adjustment that had not been made. 1.118 is
+right: 32.73 / (32.73 - 0.359357 x 9.62), SMDS's opening price. IP's day is now
++9.5% (a holder of both shares made +7.5%), not -2.1%. Nasdaq.com's 2.3% gap was
+the warning and was excused.
+
+A search for splits recorded but not applied missed IP: it looks for a day's
+fall as large as the split, and IP's real rise hid it. The nightly sync now
+compares Yahoo's pre-event close with the one stored before the event, which
+does not depend on the day's move, and warns when a split left it unchanged. It
+sees new events only. Its other hits were real falls of about the split's size
+(HHH, OUT, TR, CBSH, FHN 2008, HST, ENSG, checked with Nasdaq.com or the dataset
+where served; MAC 2009 is not verified), except PARA's 0.1 (TODO B56).
+
+**Corrected.** Factor on the earlier closes, and the move on the day:
+
+| Stock, date | Event | Factor | Yahoo | Now | Value used |
+|---|---|---|---|---|---|
+| IP 7 Dec 2026 | DS Smith | 0.8944 | -2.1% | +9.5% | first open |
+| EXPE 21 Dec 2011 | TripAdvisor | 0.4702 | -51.2% (-24.7% with the false dividend) | +3.9% | when-issued close |
+| MDLZ 2 Oct 2012 | Kraft Foods Group | 0.6543 | -34.1% (-0.8% with the false dividend) | +0.7% | when-issued close |
+| RTX 3 Apr 2020 | Carrier, Otis | 0.9372 | -7.8% | -1.6% | when-issued closes |
+| VTR 18 Aug 2015 | Care Capital | 0.7623 | -23.6% | +0.3% | first close |
+| DXC 30 Nov 2015 | CSRA and $10.50 cash | 0.7438 | -20.5% | +6.9% | first close |
+| BIIB 2 Feb 2017 | Bioverativ | 0.9216 | -6.2% | +1.8% | first close |
+| K 2 Oct 2023 | WK Kellogg | 0.9402 | -11.8% | -6.2% | first close |
+| ENSG 1 Oct 2019 | Pennant | 0.9001 | -9.4% | +0.7% | first close |
+| LEN 21 Jan 2025 | Millrose | 0.9544 | -2.8% | +1.8% | first close, 5 Feb |
+| VTOL 12 Jun 2020 | reverse split, 1 for 3 not 2 | 1.5 | +55.2% | +3.5% | - |
+| SSP 8 Dec 2025 | a rights plan booked as a split | 1.33 | +38.2% | +3.9% | - |
+| FHN, eight dates 2008-2010 | dividends paid in stock | 0.974-0.987 | | +1.3 to +2.7 pts each | - |
+| CBSH 2017, 2019, 2022 | 5% stock dividends | 0.9524 | | +4.7 to +4.9 pts | - |
+| TR 2019, 2020 | 3% stock dividends | 0.9709 | | +2.9 to +3.0 pts | - |
+
+"First close" days are a holder's: no price from before the date was found. LEN's
+is the least certain: Millrose first traded two weeks after the ex-date; its
+26.74 of 7 Feb instead of 21.94 would make the day +3.5%.
+
+**Dividend records** are corrected separately (`data/action_corrections.csv`, on
+the same terms: a row stops applying once Yahoo's record changes). Added: BF-B's
+$4 special of 10 Dec 2012; the stock half of CVI's dividend of 11 Jun 2021 (4.89,
+not 2.40). Kept, where the rule above took cash for a second copy of the split:
+IRM 26 Sep 2014 (-2.1% to 0.0%), CBSH 28 Nov 2012 (-3.8% to +0.7%), SSP 1 Apr
+2015 (-4.3% to -0.2%). Removed as already in the
+price: EXPE, MDLZ, DXC. Dividends before a corrected event now scale with the prices.
+
+**Left alone: method only.** HPQ, ITT, NI, XRX, AIV, HWM, J, FBIN, FTV (Vontier),
+BWA, BBWI, YUM and others: Yahoo's factor equals the spun-off share's
+when-issued close, the store's convention. HBI 4 Mar 2015: ours is right and
+the dataset's adjustment is not.
+
+**Effect.** Track record and live book: identical. Today's S&P 500 ranks: IP 450 to
+374, 88 others by one place, top 50 the same. Base backtest, 2011 to Nov 2026, 10
+bps, by start offset: 13.45% to 13.49%, 13.29% to 13.29%, 12.03% to 12.04%, 12.81%
+to 12.81% a year; maximum drawdowns the same.
+
+**Not checked.** The S&P 400 and 600 names have no CRSP-checked dataset: they were
+compared with Nasdaq.com over ten years, so events there before 2017 are
+unverified. No Tootsie Roll document was read for 2019 and 2020. Several filings were
+read as search summaries, not in full.
 
 ## Decisions
 
