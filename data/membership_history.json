@@ -3578,6 +3578,13 @@
       "removed": [
         "PCRX"
       ]
+    },
+    {
+      "date": "2026-12-25",
+      "added": [],
+      "removed": [
+        "WHR"
+      ]
     }
   ],
   "aliases": {
@@ -7971,6 +7978,16 @@
           "removed": [
             "ROIV"
           ]
+        },
+        {
+          "date": "2026-12-25",
+          "added": [
+            "LTH",
+            "TGTX"
+          ],
+          "removed": [
+            "WHR"
+          ]
         }
       ]
     },
@@ -10237,6 +10254,14 @@
           ],
           "removed": [
             "PCRX"
+          ]
+        },
+        {
+          "date": "2026-12-25",
+          "added": [],
+          "removed": [
+            "LTH",
+            "TGTX"
           ]
         }
       ]
