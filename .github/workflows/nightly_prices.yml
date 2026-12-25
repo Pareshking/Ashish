@@ -29,22 +29,34 @@ jobs:
       PYTHONPATH: .
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The branch as it is when the job starts. A run that waited behind
+          # another would otherwise begin from the commit before that one's.
+          ref: ${{ github.ref_name }}
       - uses: actions/setup-python@v5
         with:
           python-version-file: .python-version
           cache: pip
       - run: pip install -r requirements.txt
+      # Wikipedia down: the committed list stands and the prices still sync. As
+      # for every step below with an id, a failure fails the run at the end,
+      # after the data is committed.
       - name: Index membership (Wikipedia S&P 500 / 400 / 600)
+        id: universe
+        continue-on-error: true
         run: python scripts/sync_universe.py
       - name: Prices (Yahoo, NYSE sessions only)
         run: python scripts/sync_prices.py
-      # Nasdaq down: the last share counts are carried forward. A failure here
-      # does not stop the prices, but fails the run at the end.
+      # Nasdaq down: the last share counts are carried forward.
       - name: Market caps (Nasdaq screener, else the last share counts)
         id: mcaps
         continue-on-error: true
         run: python scripts/sync_market_caps.py
+      # Its failure stopped the commit on 11-13 Nov 2026, and three sessions'
+      # prices with it.
       - name: All-time highs carried forward
+        id: ath
+        continue-on-error: true
         run: python scripts/build_ath.py
       - name: Price audit
         id: audit
@@ -63,7 +75,9 @@ jobs:
           for attempt in 1 2 3 4 5; do
             if git push; then echo "Pushed on attempt $attempt."; exit 0; fi
             git fetch origin "${GITHUB_REF_NAME}"
-            git rebase "origin/${GITHUB_REF_NAME}" || { git checkout --theirs -- data/ 2>/dev/null || true; git add -A data/; GIT_EDITOR=true git rebase --continue || git rebase --abort; }
+            # A file both sides changed keeps tonight's version ("theirs" in a
+            # rebase); what that cannot settle is not pushed half-merged.
+            git rebase -X theirs "origin/${GITHUB_REF_NAME}" || git rebase --abort
             sleep $((attempt * 3))
           done
           echo "::error::Could not push the nightly data after 5 attempts."
@@ -92,8 +106,11 @@ jobs:
           if-no-files-found: ignore
       # Last, after the data is committed: an audit finding fails the run so the
       # failure alert opens an issue.
-      - name: Fail on audit findings, failed market caps or a failed precompute
-        if: steps.audit.outcome == 'failure' || steps.mcaps.outcome == 'failure' || steps.precompute.outcome == 'failure'
+      - name: Fail on audit findings or a failed step
+        if: >-
+          steps.audit.outcome == 'failure' || steps.universe.outcome == 'failure' ||
+          steps.mcaps.outcome == 'failure' || steps.ath.outcome == 'failure' ||
+          steps.precompute.outcome == 'failure'
         run: |
-          echo "::error::audit=${{ steps.audit.outcome }} mcaps=${{ steps.mcaps.outcome }} precompute=${{ steps.precompute.outcome }}; see the artifacts and the log."
+          echo "::error::audit=${{ steps.audit.outcome }} universe=${{ steps.universe.outcome }} ath=${{ steps.ath.outcome }} mcaps=${{ steps.mcaps.outcome }} precompute=${{ steps.precompute.outcome }}; see the artifacts and the log."
           exit 1
