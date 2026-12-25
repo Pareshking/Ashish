@@ -15,3 +15,5 @@ PCRX,2026-11-18,last,"Acquired: Viatris, $36.50 a share in cash, completed 17 No
 ADIG,2026-11-12,ratio,"Real fall of 49.8%, not a split: Q3 loss with a $659M goodwill impairment and a guidance cut","Nasdaq.com official closes 19.58 (11 Nov) and 9.82 (12 Nov), volume 5.7M against 0.46M; ours are the same. Reported by fool.com 13 Nov 2026",2026-12-24
 CORT,2025-12-31,ratio,"Real fall of 50.4%, not a split","Nasdaq.com official closes 70.195 (30 Dec) and 34.80 (31 Dec), volume 20.3M against 2.4M; ours are the same (24 Dec 2026)",2026-12-24
 PRIM,2026-05-06,ratio,"Real fall of 50.1%, not a split","Nasdaq.com official closes 202.92 (5 May) and 101.23 (6 May), volume 13.2M against 2.4M; ours are the same (24 Dec 2026)",2026-12-24
+MKTX,2026-12-22,last,"Acquired: Intercontinental Exchange, $167.00 a share in cash, completed 18 Dec 2026",See data/delistings.csv. Nasdaq.com returns no rows (25 Dec 2026),2026-12-25
+IRDM,2026-12-17,last,"Acquired: Rocket Lab, $27.00 in cash and 0.4000 shares, completed 17 Dec 2026",See data/delistings.csv. Nasdaq.com returns no rows (25 Dec 2026),2026-12-25
