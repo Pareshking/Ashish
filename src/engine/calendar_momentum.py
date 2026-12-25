@@ -19,7 +19,7 @@ from src.core.config import MOMENTUM_MONTHS
 def latest_as_of_date(index: pd.DatetimeIndex) -> pd.Timestamp:
     """The date every lookback window is counted back from: the last price.
 
-    It used to be TODAY's India date whenever the data was under a week old,
+    It used to be TODAY's date whenever the data was under a week old,
     so one unchanged price file ranked differently on Saturday and Sunday --
     a 6-month window opened on 20 Mar one day and 21 Mar the next -- and the
     nightly precomputed table could disagree with a live recompute of the same

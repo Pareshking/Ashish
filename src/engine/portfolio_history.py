@@ -2,14 +2,12 @@
 
 Owner, 8 Nov 2026: a signal goes on the Dashboard only if it shows in the
 portfolio's own results, not only in the momentum factor's. This runs the
-record's configuration (track_record.TRACK_RECORD_CONFIG) on NSE's long
-adjusted closes over the S&P 500 as it stood (index_universe), the same
-run as the Backtest page's "History from 2010", and returns each month's
-return beside the S&P 500's.
+record's configuration (track_record.TRACK_RECORD_CONFIG) on the store's
+adjusted closes over an S&P index as it stood (index_universe) and returns
+each month's return beside the S&P 500's with dividends.
 
 Used by scripts/build_momentum_health.py (written into
-data/momentum_health.csv as `portfolio` and `nifty500`) and the research in
-scripts/research/.
+data/momentum_health.csv as `portfolio` and `bench_tr`).
 """
 
 from __future__ import annotations
@@ -20,7 +18,7 @@ START = pd.Period("2010-01", "M")
 
 
 def portfolio_months(close: pd.DataFrame, bench: pd.Series, index_key: str = "nifty_500") -> pd.DataFrame:
-    """One row per month: `month` (str, YYYY-MM), `portfolio` and `nifty500` returns in %."""
+    """One row per month: `month` (str, YYYY-MM), `portfolio` and `bench_tr` returns in %."""
     from src.engine import index_universe as iu
     from src.engine.backtester import run_backtest
     from src.engine.model_record import record_sector_map
@@ -60,7 +58,7 @@ def excess_by_quarter(d: pd.DataFrame, col: str) -> dict | None:
     quarter of `col` against the rest, overall and in 5-year blocks.
 
     `d`: data/momentum_health.csv (a row's `col` is read at its formation
-    month-end; its `portfolio` and `nifty500` are the following month's)."""
+    month-end; its `portfolio` and `bench_tr` are the following month's)."""
     need = {col, "portfolio", "bench_tr", "month"}
     if not need <= set(d.columns):
         return None

@@ -101,13 +101,9 @@ def main() -> int:
         row = {"weight": round(w, 4), "s1_book": round(b, 6), "live_book": rec["months"][key]["strategy"],
                "benchmark": bench, "shadow": round(w * b + (1 - w) * bench - cost, 6),
                "french_vintage": vintage, "note": note, "replayed": key < LIVE_FROM}
-        prev = (old.get("months") or {}).get(key)
-        if prev and abs(prev.get("shadow", 0) - row["shadow"]) > 5e-4:
-            out["log"].append({"on": struck, "month": key, "previous_shadow": prev["shadow"],
-                               "new_shadow": row["shadow"], "reason": "replay changed"})
-        row["recorded_on"] = prev.get("recorded_on", struck) if prev else struck
+        row = s2.settle(key, row, (old.get("months") or {}).get(key), out["log"], struck, record="live_book")
         out["months"][key] = row
-        w_prev = w
+        w_prev = row["weight"]
     tot = lambda f: math.prod(1 + r[f] for r in out["months"].values()) - 1  # noqa: E731
     out["totals"] = {k: round(tot(k), 6) for k in ("live_book", "s1_book", "shadow", "benchmark")}
     with open(OUT, "w") as fh:
