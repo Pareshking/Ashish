@@ -2169,3 +2169,31 @@ explain more than half of its lead. F2 stays ahead of all 17 (18.3% a year).
 **Known weaknesses, left as registered.** Before tax: a book that trades 17% a year would keep more of its gain than one that
 trades 475%, and no row shows it. Gross profit is known for 66-74% of non-financial members. Rules mostly from memory. Sector labels are
 today's. DuPont to Aug 2017 has no price. S&P 500 only. One sample of 14.7 years, in which a few technology companies led.
+
+## Stage 12: the size-weighted book on the years before it was found (written 25 Dec 2026, before any run)
+
+Owner, 25 Dec 2026: "Let's shift to it if 10 year back test without survivorship biased stocks is showing good track
+record", then "Once 10 year is finished, we should test it for 10 more years".
+
+**The last ten years, already in hand (30 Nov 2016 to 30 Nov 2026, 10 bps, four start dates):** F2 19.45% a year, L 13.18%, S&P 500
+14.61%; worst falls -26% to -38%. 99.9% of member-months are priced; 2.1% have no volume and get the median size.
+Without 2026 (43.8% in F2): 16.9%, 11.4%, 15.2%. Sized by the real market values of stage 11: 17.1%. Without the eight
+largest winners' lines (NVDA, TSLA, AAPL, AMZN, META, MSFT, GOOG, GOOGL): 15.6% against L's 11.9%. F2 was chosen on these
+years, so they cannot confirm it.
+
+**The test.** The same book on December 1996 to November 2016, of which the part to February 2011 has never been looked at with
+F2. Data: github:Johnbrick123/sp500-data, read locally and not committed: every S&P 500 member priced on every day since
+1996, the dead ones from CRSP. Script: `scripts/research_long_history.py`. L, F2 and the S&P 500 (SPY with dividends);
+four start dates; 10 bps, and 50 bps because trading cost far more before 2001.
+
+**The bias to watch.** The dead companies have prices but no volume: 262 of 500 members in December 1996, 101 in November 2006, 19 in
+2010. The engine gives them the median weight, which would shrink the losers in hindsight. So F2 is also run as **F2W**: every such
+name gets twice the largest size, i.e. up to the 15% cap. The truth lies between. A name whose sector is unknown is its
+own group, so the 40% sector cap does not bind on it.
+
+**Decision, fixed now.** The switch is supported if, on December 1996 to February 2011 at 10 bps: F2 is ahead of L and of the S&P 500 on
+average and at three of four start dates at least; F2W is ahead of L; and F2's worst fall is no more than 5
+points deeper than L's. Otherwise the live rules stay and the owner decides with the figures. The same data on
+2011-2026 must first give F2 within 2 points a year of our own store's 16.95%, or the comparison is not used.
+
+**Expected:** F2 ahead in 1996-1999, badly hurt in 2000-2002, and a deeper fall than the index.
