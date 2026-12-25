@@ -8,10 +8,12 @@ top-fifth minus bottom-fifth return is that month's spread
 (src/engine/momentum_health.py), beside the record configuration's own monthly
 returns (src/engine/portfolio_history.py).
 
-SURVIVORSHIP, stated: membership history begins 10 Nov 2026, so every month is
-scored on TODAY's list (Paresh's version refuses months before its point-in-
-time history; the US has none). Delisted losers are missing from the bottom
-fifth, which tends to make the spread look smaller than it was. --check-french
+SURVIVORSHIP, stated: from the first date of the S&P 1500's membership history
+(31 Dec 2019) each month is scored on the members it had then; earlier months on
+TODAY's list, whose bottom fifth lacks the delisted losers, which tends to make
+the spread look smaller than it was. The store also holds former members, so it
+is never scored whole: until 25 Dec 2026 it was, and Oct 2026 counted 1,667
+"members", among them stocks that joined or left in other years. --check-french
 measures it against Kenneth French's US momentum factor (UMD, built on CRSP,
 survivorship-free) and writes the result to data/momentum_health_check.json for
 the Dashboard.
@@ -52,11 +54,34 @@ def _close() -> pd.DataFrame:
     return close.loc[close.index >= pd.Timestamp(START) - pd.DateOffset(months=14)].astype("float64")
 
 
-def build() -> pd.DataFrame:
+def _history() -> dict:
+    from src.engine import index_universe as iu
+
+    history = iu.index_history("sp1500")
+    if history is None:
+        raise SystemExit("::error::the S&P 1500's membership history could not be read")
+    return history
+
+
+def spreads_as_the_index_stood(close: pd.DataFrame, history: dict, today: list[str]) -> pd.DataFrame:
+    """Monthly spreads: today's list up to the history's first date, the members
+    of each month-end from there on."""
+    from src.engine import index_universe as iu
     from src.engine.momentum_health import monthly_spreads
 
+    since = pd.Timestamp(history["baseline"]["date"])
+    before = monthly_spreads(close.loc[close.index <= since, close.columns.isin(today)], None,
+                             first_month=pd.Period(START, freq="M"))
+    after = monthly_spreads(close.loc[:, close.columns.isin(iu.ever_members(history))], history,
+                            first_month=pd.Period(since, freq="M"))
+    return pd.concat([f for f in (before, after) if len(f)] or [before], ignore_index=True)
+
+
+def build() -> pd.DataFrame:
+    from src.loaders.indices_loader import INDEX_NAMES, fetch_indices_data
+
     close = _close()
-    sp = monthly_spreads(close, None, first_month=pd.Period(START, freq="M"))
+    sp = spreads_as_the_index_stood(close, _history(), fetch_indices_data(INDEX_NAMES)["Symbol"].tolist())
     try:
         from src.engine.portfolio_history import portfolio_months
         from src.loaders import benchmark_store
@@ -69,9 +94,12 @@ def build() -> pd.DataFrame:
 
 
 def build_latest() -> dict | None:
+    from src.engine import index_universe as iu
     from src.engine.momentum_health import latest_qualified
 
-    return latest_qualified(_close(), None, first_month=pd.Period(START, freq="M"))
+    close, history = _close(), _history()
+    return latest_qualified(close.loc[:, close.columns.isin(iu.ever_members(history))], history,
+                            first_month=pd.Period(START, freq="M"))
 
 
 def french_umd() -> pd.Series:

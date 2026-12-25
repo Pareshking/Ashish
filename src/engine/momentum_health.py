@@ -14,12 +14,12 @@ academic momentum factor (WML).
   qualified     the share of the month-end's index members passing the strategy's
                 own gates (above the 50-day EMA, within 20% of the 52-week high;
                 rank_history.snapshots' `qualifies`), TODO S110 item 2: in the
-                quarter of months with the lowest share since 2010 the next
+                quarter of Indian months with the lowest share since 2010 the next
                 month's spread averaged -0.4 pts, against +1.9 in the highest
 
-Checked against an independent series before use: IIM Ahmedabad's Indian WML
-factor (survivorship-bias adjusted; docs/MOMENTUM_HEALTH.md). Nothing here is a
-forecast; it says how the factor has been paying, not how it will.
+Checked against Kenneth French's US momentum factor (data/momentum_health_check.json;
+docs/DATA_CORRECTNESS.md). Nothing here is a forecast; it says how the factor
+has been paying, not how it will.
 """
 from __future__ import annotations
 
@@ -28,6 +28,7 @@ from typing import Sequence
 import numpy as np
 import pandas as pd
 
+from src.core.market_time import is_last_session_of_month
 from src.engine.rank_history import snapshots
 
 TOP_FRACTION = 0.2
@@ -43,8 +44,8 @@ def month_ends(prices: pd.DataFrame) -> list[pd.Timestamp]:
 
 
 def _complete(day: pd.Timestamp) -> bool:
-    """A month counts only once its last weekday has traded (3 days' grace for holidays)."""
-    return day >= pd.offsets.BMonthEnd().rollforward(day) - pd.Timedelta(days=3)
+    """A month counts only once its last NYSE session has traded."""
+    return is_last_session_of_month(day)
 
 
 def monthly_spreads(prices: pd.DataFrame, membership=None, *, first_month: pd.Period | None = None,
@@ -83,9 +84,7 @@ def monthly_spreads(prices: pd.DataFrame, membership=None, *, first_month: pd.Pe
         top = float(ret[order.index[:k]].mean()) * 100
         bottom = float(ret[order.index[-k:]].mean()) * 100
         # The top fifth split in two (owner, 8 Nov 2026: "give bifurcation of
-        # top two deciles also"). Research over 201 months: the top decile led
-        # the index by 1.01 pts a month against 0.59 for the second, and that
-        # order held in every five-year block (scripts/research/decile_split.py).
+        # top two deciles also").
         half = max(k // 2, 1)
         top50 = float(ret[order.index[:half]].mean()) * 100
         d2 = float(ret[order.index[half:k]].mean()) * 100 if k > half else float("nan")
@@ -161,8 +160,8 @@ def _leg(last12: pd.DataFrame, col: str, idx12: float) -> float | None:
 
 def long_only(spreads: pd.DataFrame | None) -> dict | None:
     """Momentum as a long-only book earns it (owner, 8 Nov 2026: "Lead with
-    winners vs index"): the top 100's 12-month return less the S&P 500's,
-    split into momentum (top 100 less the average member) and breadth (the
+    winners vs index"): the top fifth's 12-month return less the benchmark's
+    (`bench_tr`), split into momentum (top fifth less the average member) and breadth (the
     average member less the index) when `ew` is present.
 
     Each leg is compounded over the 12 months and then subtracted, so the
@@ -171,13 +170,9 @@ def long_only(spreads: pd.DataFrame | None) -> dict | None:
     Oct 2026, 12.9 summed against 12.2 compounded). Subtraction keeps the
     split exact: (top - ew) + (ew - index) = top - index.
 
-    Research behind it (scripts/research/long_only_momentum_health.py, 201
-    months to Oct 2026): this measure's trailing 12 months tracked our book's
-    12-month lead over the S&P 500 with correlation 0.81 (same sign 86% of
-    the time); winners minus losers 0.44. The long leg earned 62% of winners
-    minus losers, near Israel and Moskowitz's (JFE 2013) "half" for the US.
-    The top 100 is equal-weighted and the index is not, so the total also
-    carries the small-stock effect; the breadth line shows how much.
+    The top fifth is equal-weighted and the index is not, so the total also
+    carries the small-stock effect; the breadth line shows how much. Not on the
+    Dashboard, which shows French's factor.
     """
     if spreads is None or not {"top", "bench_tr", "month"} <= set(spreads.columns):
         return None

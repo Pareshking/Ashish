@@ -24,7 +24,6 @@ INDICES = (
     ("sp600", "S&P 600"),
 )
 WINDOWS = (1, 3, 6)
-CHECK_TOLERANCE = 0.001
 
 
 @dataclass(frozen=True)
@@ -56,14 +55,15 @@ def cross_check(levels: pd.DataFrame, benchmark: pd.Series) -> tuple[bool, str]:
     return True, f"all size indices at {last.date()} (Yahoo; one source, not cross-checked)"
 
 
-def size_leadership(levels: pd.DataFrame, nifty500: pd.Series) -> SizeLeadership | None:
+def size_leadership(levels: pd.DataFrame, bench_1500: pd.Series) -> SizeLeadership | None:
+    """``bench_1500``: the S&P 1500 ETF's price, not its total return."""
     wide = closes(levels)
     keys = [k for k, _ in INDICES if k in wide]
     if len(keys) != len(INDICES):
         return None
-    n500 = pd.to_numeric(nifty500, errors="coerce").dropna()
-    n500.index = pd.to_datetime(n500.index).normalize()
-    joined = wide[keys].join(n500.rename("bench_tr"), how="inner").dropna()
+    b1500 = pd.to_numeric(bench_1500, errors="coerce").dropna()
+    b1500.index = pd.to_datetime(b1500.index).normalize()
+    joined = wide[keys].join(b1500.rename("sp1500"), how="inner").dropna()
     if len(joined) < 2:
         return None
     idx = pd.DatetimeIndex(joined.index)
@@ -77,7 +77,7 @@ def size_leadership(levels: pd.DataFrame, nifty500: pd.Series) -> SizeLeadership
             continue
         start = idx[pos]
         starts[w] = start
-        rows["S&P 1500"][f"{w}M"] = joined.at[end, "bench_tr"] / joined.at[start, "bench_tr"] - 1
+        rows["S&P 1500"][f"{w}M"] = joined.at[end, "sp1500"] / joined.at[start, "sp1500"] - 1
         r500 = joined.at[end, "sp500"] / joined.at[start, "sp500"] - 1
         for key, name in INDICES:
             r = joined.at[end, key] / joined.at[start, key] - 1

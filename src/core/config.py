@@ -29,7 +29,6 @@ BENCHMARKS_FILE: Final[str] = os.path.join(REPO_DATA_DIR, "benchmarks.csv")
 # Paresh's names for files that live in the repo here (startup metrics stat them).
 PRICES_FILE: Final[str] = PRICES_DIR
 MCAPS_FILE: Final[str] = REPO_MCAP_FILE
-MCAP_PR_FILE: Final[str] = REPO_MCAP_FILE
 TV_CLASSIFICATION_FILE: Final[str] = UNIVERSE_FILE
 
 # The three S&P indices the universe is made of, and the tag each member carries
@@ -49,11 +48,6 @@ UNIVERSE_NAME: Final[str] = MAIN_INDEX
 # The site's name in the header, the tab title and the footer. Paresh's site
 # carried its owner's name; so does this one.
 SITE_NAME: Final[str] = os.getenv("SITE_NAME", "Ashish Patel")  # owner, 10 Nov 2026
-
-HTTP_HEADERS: Final[dict[str, str]] = {
-    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36",
-    "Accept-Language": "en-US,en;q=0.9",
-}
 
 # Benchmark: the S&P 500 with dividends reinvested (SPY's dividend-adjusted
 # close), the main book's own universe. Was the S&P 1500 (SPTM) until the main
@@ -75,7 +69,6 @@ MOMENTUM_WINDOWS: Final[list[int]] = MOMENTUM_MONTHS
 DEFAULT_LOOKBACK_WEIGHTS: Final[list[float]] = [0.10, 0.30, 0.30, 0.20, 0.10]
 DEFAULT_SECTOR_CAP: Final[float] = 0.40
 DEFAULT_STOCK_CAP: Final[float] = 0.05
-DEFAULT_TARGET_VOL: Final[float] = 0.25
 HIGH_52W_MIN_OBSERVATIONS: Final[int] = 126
 
 # ── US market facts (owner, 10 Nov 2026) ─────────────────────────────────────

@@ -19,7 +19,7 @@ Conventions, so a caller cannot mix them up:
   of the same shape. The value on row t uses closes up to and including t
   only: a signal on t can read row t with no look-ahead.
 * Market-level functions take one adjusted close series (the benchmark,
-  SPTM total return) and return a boolean series, True = risk ON.
+  SPY total return) and return a boolean series, True = risk ON.
 * Windows are in SESSIONS (252 a year, 21 a month) unless the name says
   months. A window not yet full gives NaN, never a value from fewer days.
 * Where the literature says "lower is better" (FIP, MAX, volatility) the
