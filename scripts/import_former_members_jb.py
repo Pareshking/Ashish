@@ -93,7 +93,9 @@ def main(argv=None) -> int:
     if rows.empty:
         return 0
     rows = rows[rows["Date"].map(lambda x: mt.is_session(x.date()))]
-    written = ps.store(rows, mt.ny_today())
+    # Each in its own small file: adding old rows to the shared yearly files would
+    # rewrite every one of them (docs/DATA_CORRECTNESS.md, storage).
+    written = [p for s, g in rows.groupby("Symbol") for p in ps.replace_symbol(s, g, mt.ny_today())]
     f = pd.read_csv(FORMER, dtype=str, keep_default_na=False)
     f = f[~f["Symbol"].isin(found["Symbol"])]
     add = pd.DataFrame({

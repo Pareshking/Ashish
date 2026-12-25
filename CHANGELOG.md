@@ -3,7 +3,7 @@
 ## Unreleased: takeovers, and the full audit
 
 - The S&P 500 backtest read a month-old member list in 49 of 204 months: a list dated on a weekend month-end was not in force on the Friday before it. Fixed: the month-end backtest since 2011 returns 13.33% a year, not 13.62%. The frozen 2026 months stay as recorded (with the right lists March would read -5.75% for -6.71%, April +13.93% for +13.55%).
-- The old Allergan, Chubb and Johnson Controls were missing from the S&P 500's past, because each shares a ticker with the company that took its name. They are listed again; they have no prices yet.
+- The old Allergan, Chubb and Johnson Controls were missing from the S&P 500's past, because each shares a ticker with the company that took its name. They are listed again, with their prices: the month-end backtest since 2011 returns 13.27% a year, the other start dates slightly more than before.
 - Configuration's indices and score weights no longer change the model book's plan on Actions and the Dashboard, nor its figures on Portfolio.
 - "My holdings": the box no longer goes blank and then erases the list on Save; prices may carry thousands commas and keep all their digits; entries may be separated by spaces; what cannot be read is named and nothing is saved over the old list.
 - Configuration's Reset moves the sliders too. RRG's Play ends on today's positions, Clear clears, and a tail of 6 covers 6 steps.

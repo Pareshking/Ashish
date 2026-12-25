@@ -403,7 +403,8 @@ It found two faults of ours.
 2. **Two companies under one ticker.** The dataset files Allergan with Actavis (AGN), Chubb with ACE
    (CB) and Johnson Controls with Tyco (JCI), so 2-3 members were missing from 2010 to Aug 2016, and
    the stored prices are the other company's. They are now AGN-201503, CB-201601 and JCI-201609
-   (`data/membership_additions.csv`, `data/reused_tickers.csv`), without prices.
+   (`data/membership_additions.csv`, `data/reused_tickers.csv`), priced from
+   github:Johnbrick123/sp500-data since 25 Dec (owner's decision; the repository was public).
 
 The 23 left are changes where the two sources differ by days or weeks (June and Dec 2010, June
 2012, 2013 and 2015, Dec 2017). Ours looks right from the index changes as remembered; no S&P
@@ -411,7 +412,7 @@ release was read. The other months between the half-years were not compared.
 
 **Effect, S&P 500 backtest, 2011 to Nov 2026, 10 bps, live rules, by start offset:**
 
-| Offset | Before | Lists dated right | With the three companies' prices (not in the store) |
+| Offset | Before | Lists dated right | With the three companies' prices (the store now) |
 |---|---|---|---|
 | 0 (month-end) | 13.62% | 13.33% | 13.27% |
 | 5 | 13.47% | 13.47% | 13.54% |
