@@ -77,6 +77,11 @@ TRACK_RECORD_CONFIG: dict[str, Any] = {
     # 10 Nov 2026). Forward-dated, so every frozen month keeps its
     # fingerprint and replays unchanged.
     "ema_warmup_from": "2026-11-30",
+    # A stock whose price an agreed cash takeover holds in place (volatility under
+    # 5% a year over 42 sessions) is neither bought nor kept, from the 31 Dec 2026
+    # signal (owner, 25 Dec 2026, after AES; filters.pinned_by_deal,
+    # docs/MOMENTUM_PREREG.md stage 7).
+    "pinned_from": "2026-12-31",
     # Six-monthly reset (owner, 8 Nov 2026: "6 monthly reset final", after TODO
     # S111's tests of four rules with a tax estimate, on PARESH's Nifty 500 2010-26, after
     # tax, monthly reset 15.41% a year, six-monthly 15.30%, the owner's fixed
@@ -213,7 +218,7 @@ def config_fingerprint(**params: Any) -> str:
 
 # Rules that start on a signal date. A month governed by an earlier signal was
 # not struck under them, so they are left out of that month's fingerprint.
-FORWARD_DATED_KEYS = ("members_only_scoring_from", "hold_cap_from", "ema_warmup_from")
+FORWARD_DATED_KEYS = ("members_only_scoring_from", "hold_cap_from", "ema_warmup_from", "pinned_from")
 # Settings that exist only with a forward-dated rule: left out with it.
 FORWARD_DATED_COMPANIONS = {"hold_cap_from": ("hold_cap", "buy_size", "weight_reset_months")}
 

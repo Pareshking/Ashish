@@ -26,6 +26,7 @@ from src.core.config import HIGH_52W_MIN_OBSERVATIONS, MOMENTUM_WINDOWS
 from src.engine.backtester import EMA_MIN_PRINTS, EMA_WARMUP_FROM, _warmup_cutoff_rows
 from src.engine.backtester import _composite_z_score, _index_mask
 from src.engine.calendar_momentum import anchor_frame
+from src.engine.filters import PINNED_FROM, PINNED_WINDOW, pinned_by_deal
 
 COLUMNS = ["date", "symbol", "rank", "score", "above_ema", "pct_of_high", "in_index", "qualifies"]
 
@@ -68,6 +69,8 @@ def snapshots(prices: pd.DataFrame, dates: Sequence[pd.Timestamp], *, membership
         idx_mask = _index_mask(membership, prices.columns, day)
         in_idx = idx_mask if idx_mask is not None else pd.Series(True, index=prices.columns)
         qualifies = above & near & (p > 0) & in_idx
+        if pd.Timestamp(day).normalize() >= pd.Timestamp(PINNED_FROM):
+            qualifies &= ~pinned_by_deal(prices.iloc[max(0, pos - PINNED_WINDOW): pos + 1]).iloc[-1]
         # Scored among that day's index members only, as the Screener scores
         # its list (owner, 7 Nov 2026: "any rank used must be originated from
         # screener"). Scoring the whole frame -- which carries the stocks that

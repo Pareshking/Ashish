@@ -9,6 +9,9 @@ The strategy sells a holding at a rebalance when any of three rules breaks
 2. it closes below its 50-day EMA;
 3. it closes more than 20% below its 52-week high.
 
+Before those, from the 31 Dec 2026 signal: a price held in place by an agreed cash
+takeover (filters.pinned_by_deal).
+
 This module reads today's ranking table and says, for each holding, how much
 room is left on each rule. It changes nothing and predicts nothing: a rule
 broken today sells only if it is still broken at the next rebalance.
@@ -64,10 +67,11 @@ def _flag(series: pd.Series | None, index) -> pd.Series:
 
 
 def qualified_ranks(rank_df: pd.DataFrame) -> pd.Series:
-    """Position among the stocks that pass both filters, best first (1-based)."""
+    """Position among the stocks the strategy may hold, best first (1-based)."""
     ema = _flag(rank_df.get("Above 50 EMA"), rank_df.index)
     near = _flag(rank_df.get("Near 52W High"), rank_df.index)
-    passing = rank_df[ema & near].copy()
+    pinned = _flag(rank_df.get("Deal Pinned"), rank_df.index)
+    passing = rank_df[ema & near & ~pinned].copy()
     passing["_r"] = pd.to_numeric(passing.get("Rank"), errors="coerce")
     passing = passing.sort_values("_r", na_position="last")
     return pd.Series(range(1, len(passing) + 1), index=passing["Symbol"].to_numpy())
@@ -142,6 +146,7 @@ def assess(rank_df: pd.DataFrame, symbols: list[str], rules: Rules = Rules(), *,
     qrank = qualified_ranks(rank_df)
     ema_ok = _flag(by_sym.get("Above 50 EMA"), by_sym.index)
     near_ok = _flag(by_sym.get("Near 52W High"), by_sym.index)
+    pinned = _flag(by_sym.get("Deal Pinned"), by_sym.index)
     rows = []
     for sym in symbols:
         other = unranked(sym, prices, membership, in_ranking=sym in by_sym.index)
@@ -163,6 +168,8 @@ def assess(rank_df: pd.DataFrame, symbols: list[str], rules: Rules = Rules(), *,
         e_ok, n_ok = bool(ema_ok.get(sym, False)), bool(near_ok.get(sym, False))
 
         broken, close = [], []
+        if bool(pinned.get(sym, False)):
+            broken.append("an agreed takeover holds its price, so it has no momentum to follow")
         if not e_ok:
             broken.append(f"{abs(ema_pct):.1f}% below its 50D EMA" if pd.notna(ema_pct)
                           else "below its 50D EMA")

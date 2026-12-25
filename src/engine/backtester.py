@@ -21,6 +21,7 @@ from src.core.config import HIGH_52W_MIN_OBSERVATIONS, MOMENTUM_WINDOWS, RISK_FR
 from src.engine.calendar_momentum import ANCHOR_STALENESS_LIMIT, anchor_frame, period_sharpe_at, winsorised_z
 from src.engine.corporate_actions import adjust_prices
 from src.engine import compute_gate, liquidity
+from src.engine.filters import PINNED_FROM, PINNED_WINDOW, pinned_by_deal
 from src.engine.membership import members_on
 from src.engine.portfolio import apply_caps
 from src.loaders import delistings
@@ -398,6 +399,7 @@ def _exit_reason(
     near_ath: pd.Series | None = None,
     ath_pct: float | None = None,
     no_price_since: pd.Timestamp | None = None,
+    pinned: pd.Series | None = None,
 ) -> str:
     """Why a held name is being sold, in the order the filters actually bind.
 
@@ -414,6 +416,8 @@ def _exit_reason(
         return f"Rank Dropped (#{rk} > Buffer {effective_buffer})"
     if no_price_since is not None:
         return f"No price since {no_price_since:%d %b %Y}"
+    if pinned is not None and bool(pinned.get(symbol, False)):
+        return "Price held by an agreed takeover"
     if not above_ema.get(symbol, False):
         return f"Trend Breakdown (< {ema_period} EMA)"
     if not near_high.get(symbol, False):
@@ -1041,6 +1045,8 @@ MEMBERS_ONLY_SCORING_FROM = "2026-11-30"
 # untouched.
 EMA_MIN_PRINTS = 30
 EMA_WARMUP_FROM = "2026-11-30"
+# PINNED_FROM (src/engine/filters.py): from the 31 Dec 2026 signal a stock whose price
+# an agreed cash takeover holds in place is neither bought nor kept.
 
 
 def _warmup_cutoff_rows(prices: pd.DataFrame, min_prints: int) -> np.ndarray:
@@ -1104,6 +1110,7 @@ def run_backtest(
     ath_min_years: float = 3.0,
     members_only_scoring_from: str | None = MEMBERS_ONLY_SCORING_FROM,
     ema_warmup_from: str | None = EMA_WARMUP_FROM,
+    pinned_from: str | None = PINNED_FROM,
     hold_cap: float | None = None,
     hold_cap_from: str | None = None,
     buy_size: float | None = None,
@@ -1318,6 +1325,15 @@ def run_backtest(
         if _warm_from is None or pd.Timestamp(prices.index[idx]).normalize() < _warm_from:
             return row
         return row.where(_warm_rows <= idx)
+
+    _pin_from = pd.Timestamp(pinned_from).normalize() if pinned_from else None
+
+    def _pinned_at(idx: int) -> pd.Series | None:
+        """Stocks a cash deal holds in place at signal row ``idx``; None before the rule."""
+        if _pin_from is None or pd.Timestamp(prices.index[idx]).normalize() < _pin_from:
+            return None
+        return pinned_by_deal(prices.iloc[max(0, idx - PINNED_WINDOW): idx + 1]).iloc[-1]
+
     # The all-time-high rule only where the high on file can be trusted (owner,
     # 9 Oct 2026). The file starts on a fixed date (History: 1 Jan 2008), so a
     # stock already trading then has its real peak possibly before it: 44% of
@@ -1473,6 +1489,9 @@ def run_backtest(
             if keep_ath is not None:
                 keep &= keep_ath
             valid = valid | (keep & prices.columns.isin(prev_holdings))
+        pinned = _pinned_at(start_idx)
+        if pinned is not None:
+            valid &= ~pinned
 
         # ── Point-In-Time Universe ───────────────────────────────────────────
         # Restrict to the stocks that were IN the index on the signal date. A
@@ -1605,7 +1624,7 @@ def run_backtest(
                 exit_ema_period or ema_period, exit_high_pct or high_pct, effective_buffer,
                 index_mask=idx_mask, liq_mask=liq_mask, signal_date=dates[start_idx],
                 near_ath=keep_ath, ath_pct=exit_ath_pct or ath_pct,
-                no_price_since=price_ended(prices, s, start_idx),
+                no_price_since=price_ended(prices, s, start_idx), pinned=pinned,
             )
 
             pos = open_positions.pop(s, None)
@@ -1938,6 +1957,9 @@ def run_backtest(
             if p_keep_ath is not None:
                 p_keep &= p_keep_ath
             p_valid = p_valid | (p_keep & prices.columns.isin(prev_holdings))
+        p_pinned = _pinned_at(rebal_idx)
+        if p_pinned is not None:
+            p_valid &= ~p_pinned
         p_idx_mask = _index_mask(_membership, prices.columns, prices.index[rebal_idx])
         if p_idx_mask is not None:
             p_valid &= p_idx_mask
@@ -2022,7 +2044,7 @@ def run_backtest(
                             index_mask=p_idx_mask, liq_mask=p_liq,
                             signal_date=prices.index[rebal_idx],
                             near_ath=p_keep_ath, ath_pct=exit_ath_pct or ath_pct,
-                            no_price_since=price_ended(prices, s, rebal_idx),
+                            no_price_since=price_ended(prices, s, rebal_idx), pinned=p_pinned,
                         ),
                     }
                 )

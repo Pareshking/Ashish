@@ -28,6 +28,7 @@ import pandas as pd
 
 from src.core.config import MOMENTUM_WINDOWS
 from src.engine.backtester import run_backtest, sector_slots
+from src.engine.filters import PINNED_FROM
 
 TRADE_COLUMNS = [
     "Trade #", "Status", "Symbol", "Sector",
@@ -237,6 +238,9 @@ def rules_table(spec: RunSpec, trades: pd.DataFrame) -> pd.DataFrame:
         "There is no stop-loss, profit target or intra-period exit in this backtest")
     add("Exit rules", "Reason: Rank Dropped", f"Ranked outside the top {spec.buffer_n}",
         "Still passes every filter, but has fallen past the buffer")
+    add("Exit rules", "Reason: Price held by an agreed takeover",
+        "Yearly volatility under 5% over 42 sessions on T: a cash deal has fixed the price",
+        f"For signals from {PINNED_FROM}; such a stock is not bought either")
     add("Exit rules", "Reason: Trend Breakdown", f"Closed below its {x_ema}-session EMA on T")
     add("Exit rules", "Reason: Failed 52W High Filter", f"Closed below {_pct(x_high)} of its 52-week high on T")
     if x_ath is not None:

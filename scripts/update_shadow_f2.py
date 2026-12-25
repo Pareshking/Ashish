@@ -63,7 +63,7 @@ def f2_book() -> pd.Series:
         high_pct=cfg["high_pct"], weight_method="Traded Value", _research_size=size,
         config_weights=cfg["config_weights"], cost_bps=cfg["cost_bps"], buffer_n=cfg["buffer_n"],
         members_only_scoring_from=cfg.get("members_only_scoring_from"),
-        ema_warmup_from=cfg.get("ema_warmup_from"), hold_cap=cfg.get("hold_cap"),
+        ema_warmup_from=cfg.get("ema_warmup_from"), pinned_from=cfg.get("pinned_from"), hold_cap=cfg.get("hold_cap"),
         hold_cap_from=cfg.get("hold_cap_from"), buy_size=cfg.get("buy_size"),
         weight_reset_months=tuple(cfg.get("weight_reset_months") or ()) or None,
         stock_cap=0.15, sector_cap=cfg["sector_cap"],

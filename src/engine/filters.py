@@ -61,7 +61,7 @@ def _month_end_rows(index: pd.DatetimeIndex) -> pd.DatetimeIndex:
 
 PINNED_WINDOW = 42      # sessions
 PINNED_VOLATILITY = 0.05  # a year
-PINNED_FROM = pd.Timestamp("2026-12-31")   # first signal of the live book it applies to
+PINNED_FROM = "2026-12-31"   # first signal of the live book it applies to
 
 
 def pinned_by_deal(close: pd.DataFrame, window: int = PINNED_WINDOW,
