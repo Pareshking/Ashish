@@ -42,7 +42,7 @@ def rebalance_rule_kwargs(rule: str) -> dict:
         return {}
     cfg = TRACK_RECORD_CONFIG
     return {"hold_cap": cfg["hold_cap"], "hold_cap_from": None, "buy_size": cfg["buy_size"],
-            "weight_reset_months": tuple(cfg["weight_reset_months"])}
+            "weight_reset_months": tuple(cfg["weight_reset_months"]), "min_buy": cfg["min_buy"]}
 from src.ui.components import (
     page_footer, _render_calendar_returns, _render_yearly_summary,
 )

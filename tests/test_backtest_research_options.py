@@ -213,6 +213,7 @@ def test_rebalance_rule_defaults_to_the_live_rule():
     kw = rebalance_rule_kwargs("live")
     assert kw == {"hold_cap": TRACK_RECORD_CONFIG["hold_cap"], "hold_cap_from": None,
                   "buy_size": TRACK_RECORD_CONFIG["buy_size"],
-                  "weight_reset_months": tuple(TRACK_RECORD_CONFIG["weight_reset_months"])}
+                  "weight_reset_months": tuple(TRACK_RECORD_CONFIG["weight_reset_months"]),
+                  "min_buy": TRACK_RECORD_CONFIG["min_buy"]}
     assert rebalance_rule_kwargs("monthly") == {}
     assert "**rebalance_rule_kwargs(rule)" in src

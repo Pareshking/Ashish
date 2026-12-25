@@ -44,6 +44,7 @@ def plan_rebalance(
     standing: pd.Series | None = None,
     hold_cap: float | None = None,
     buy_weight: float | None = None,
+    min_buy: float = 0.0,
     assessed: pd.DataFrame | None = None,
 ) -> Plan:
     """Sells, buys and holds if the rebalance were struck at today's close.
@@ -97,7 +98,9 @@ def plan_rebalance(
             from src.engine.backtester import _fixed_buys, _let_winners_run
             if buy_weight is not None:
                 weights = _fixed_buys(weights, standing, known, hold_cap, buy_weight,
-                                      sector_map or None, sector_cap)
+                                      sector_map or None, sector_cap, min_buy)
+                # A buy too small to make is not in the plan (Rule M).
+                buys = [s for s in buys if s in weights.index]
             else:
                 weights = _let_winners_run(weights, standing, known, hold_cap,
                                            sector_map or None, sector_cap)

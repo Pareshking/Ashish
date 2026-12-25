@@ -19,7 +19,6 @@ from typing import Any, Iterable
 import pandas as pd
 
 REPO_DATA = Path(__file__).resolve().parents[2] / "data"
-INDEX_FILE = REPO_DATA / "universe_index.csv"
 UNIVERSE_FILE = REPO_DATA / "universe.csv"
 SECTOR_HISTORY_FILE = REPO_DATA / "sector_history.csv"
 
@@ -57,27 +56,6 @@ def index_frame() -> pd.DataFrame:
     """Symbol and Industry (GICS sector) for every symbol ever on the list."""
     s = _sectors()
     return pd.DataFrame({"Symbol": list(s), "Industry": list(s.values())})
-
-
-def symbols_needed(history: dict[str, Any] | None, columns: Iterable[str]) -> list[str]:
-    from src.engine.membership import members_on
-
-    if not history or not history.get("baseline"):
-        return []
-    have = set(columns)
-    ever = set(history["baseline"]["symbols"])
-    for c in history.get("changes") or []:
-        ever |= set(c.get("added") or [])
-    _ = members_on  # same module Paresh used; kept for parity
-    return sorted(ever - have)
-
-
-def load() -> pd.DataFrame:
-    return pd.DataFrame()
-
-
-def unavailable() -> list[str]:
-    return []
 
 
 def with_former_members(adj_close: pd.DataFrame, history: dict[str, Any] | None = None,

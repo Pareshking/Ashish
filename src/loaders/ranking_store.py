@@ -43,7 +43,6 @@ import requests
 
 from src.core import startup_metrics as metrics
 from src.core.config import (
-    RANKINGS_SNAPSHOT_ASSET,
     RANKINGS_SNAPSHOT_URL,
 )
 from src.core.logger import logger
@@ -188,11 +187,6 @@ def read_snapshot(path: str) -> tuple[pd.DataFrame | None, dict[str, Any] | None
             type(exc).__name__, exc,
         )
         return None, None
-
-
-def asset_name(system: str = "sp1500") -> str:
-    """The release asset the precomputed ranking is published as."""
-    return RANKINGS_SNAPSHOT_ASSET
 
 
 def fetch_snapshot(url: str | None = None,

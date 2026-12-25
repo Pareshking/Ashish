@@ -1732,3 +1732,55 @@ As a takeover filter it is worse than Rule P. Of 134 month-ends when a pinned st
 passed the two trend filters, the cut-off removes 110 (R3), 52 (R6) or 34 (R12), and with
 them half of all ordinary qualified stocks (26,080 of 51,681 for R3). It would have caught AES on R3 but
 passes PTC today: the jump on the announcement keeps its 3-month return at +43%.
+
+## Stage 9: two repairs to the book's mechanics (written 25 Dec 2026, before either was run)
+
+Owner (25 Dec): "use your recommendations for all five questions". Counted first, under the
+live weighting rule, 2011 - Nov 2026, four offsets, about 1,580 buys a run: 2 to 6 buys a run
+get under 1% of the account (ADI got 0% on 2 Mar 2026; the technology cap was full); and 5 to
+8 a run sell a holding with no price on the signal date, of which one in all four runs was a
+gap that later filled (ALTR, 22 Jan 2016). The rest had stopped trading.
+
+Rule M (smallest buy). Between resets, a new buy that cash or its sector's room would leave
+under 1% of the account is not made. When cash is what is short, the lowest-ranked buy is
+dropped first, so that the better-ranked ones get more. The money stays in cash.
+
+Rule G (gap). A holding with no close on the signal date, whose last close is 5 sessions old
+or less and which has no row in data/delistings.csv, is judged on its last close instead of
+being sold. It must still be in the index and pass every other rule. A stock that is not held
+is still not bought without a price.
+
+Test. Each on and off, live weighting rule, Rule P on, 10 bps, offsets 0/5/10/15. These are
+repairs, not a search for return: each is adopted unless the mean yearly return falls by more
+than 0.5 points or the mean maximum drawdown is more than 2 points deeper. One run each.
+
+Known cost of Rule G, stated before the run: in a replay, a company bought out within 5
+sessions of a signal and still on that day's list is kept as cash one more month, where the
+old rule sold it. Live, data/delistings.csv settles such a case.
+
+If adopted they apply from the 31 Dec 2026 signal; frozen months are not restated.
+
+### Result (25 Dec 2026): both adopted
+
+Yearly return, live weighting rule, by start offset:
+
+| Offset | Off | Rule M | Rule G | Both |
+|---|---|---|---|---|
+| 0 | 13.610% | 13.621% | 13.610% | 13.621% |
+| 5 | 13.479% | 13.465% | 13.479% | 13.465% |
+| 10 | 12.551% | 12.559% | 12.561% | 12.569% |
+| 15 | 12.759% | 12.807% | 12.754% | 12.803% |
+| Mean | 13.100% | 13.113% | 13.101% | 13.115% |
+
+Maximum drawdown is the same in every run. Under Rule M no buy is under 1% (17 across the
+four runs without it). The differences are not evidence of extra return.
+
+Two corrections to what was written above. (1) The ALTR case was not a gap: Intel's purchase
+closed on 28 Dec 2015 and another company took the ticker later, so the history holds no true
+gap on a signal date. (2) Rule G's first run did nothing, because the score also needs a price
+on the signal date; the figures here are from the run after that was fixed.
+
+So Rule G has not been shown to help. In the history it only did what was named as its cost:
+three buyouts (PGN 2012, LO 2015, NLSN 2022) stayed one month longer, as cash. It is
+insurance for a hole in our prices on a live signal date, where the old rule would tell the
+owner to sell a sound stock.

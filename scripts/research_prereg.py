@@ -621,6 +621,7 @@ def traded_value(split_close: pd.DataFrame, volume: pd.DataFrame, window: int = 
 def base_kwargs(cost: float) -> dict:
     kw = live_kwargs()
     kw.update(cost_bps=float(cost), members_only_scoring_from=None, ema_warmup_from=None, pinned_from=None,
+              gap_hold_from=None, min_buy=None, min_buy_from=None,
               hold_cap=None, hold_cap_from=None, buy_size=None, weight_reset_months=None)
     return kw
 
