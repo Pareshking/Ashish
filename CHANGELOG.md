@@ -3,6 +3,7 @@
 ## Unreleased: takeovers, and the full audit
 
 - A stock whose price an agreed cash takeover holds in place (volatility under 5% a year over 42 sessions) is neither bought nor kept, from the 31 Dec 2026 ranking. Its small steady rise scored as momentum: AES sat in the book until its buyout closed. Today it applies to PTC. Past months are unchanged.
+- Portfolio showed another book than Actions and the Dashboard (COST and RVTY where the record holds AES and LH; December +2.05% against +1.89%): since earlier on 25 Dec it replayed the record on today's index members only. All pages now use the same prices.
 - From the 31 Dec 2026 ranking, a new stock that would get under 1% of the account (no cash, or no room in its sector) is not bought, and a held stock with a gap of up to five sessions in its prices is judged on its last close instead of being sold. Past months are unchanged.
 - AES's last dividend ($0.06369 a share) is counted: December's return to date moves from 1.872% to 1.895%.
 - "Recommendation (shadow)", an empty row, is gone from Portfolio. The recorded shadow books stay.

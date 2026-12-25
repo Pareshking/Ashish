@@ -792,14 +792,6 @@ def load_all_data(indices: list[str], system: str = SYSTEM_750):
         calc, rank_df = _build_engine_and_rank()
 
     return {
-        # A CALLABLE, not the engine. Only Portfolio needs it now (Sectors
-        # and RRG read the ranking table directly); the Screener that every cold start lands on
-        # does not, and building it eagerly made every reader pay 30 seconds for
-        # an object their first page never touched. Pages that need it call this
-        # and get the same memoised engine.
-        "get_calc": (lambda: calc) if calc is not None else (
-            lambda: _build_engine_and_rank()[0]
-        ),
         "calc": calc,
         "rank_df": rank_df,
         "adj_close": adj_close,
@@ -866,11 +858,9 @@ if not data:
     _emit_startup_metrics("data_init_failed")
     st.stop()
 
-# The engine, only when a page actually needs it. `calc` is None whenever the
-# precomputed ranking was accepted, which is the common cold start -- see
-# _precomputed_ranking. Only Portfolio calls get_calc() and pays for it then.
+# None whenever the precomputed ranking was accepted, which is the common cold
+# start (see _precomputed_ranking). No page needs the engine itself.
 calc = data["calc"]
-get_calc = data["get_calc"]
 rank_df = data["rank_df"]
 adj_close = data["adj_close"]
 deep_adj_close = data.get("deep_adj_close")
@@ -979,7 +969,7 @@ def _page_sectors() -> None:
 
 
 def _page_rrg() -> None:
-    # No get_calc() here. This page never read the engine -- it took it as an
+    # No engine here. This page never read the engine -- it took it as an
     # argument and ignored it -- so on the common cold start, where the
     # precomputed ranking is accepted and `calc` is still None, opening RRG
     # built the whole engine to satisfy an unused parameter.
@@ -988,7 +978,10 @@ def _page_rrg() -> None:
 
 def _page_portfolio() -> None:
     # The pinned model book: no Configuration limits reach it.
-    render_portfolio_view(calc=get_calc(), rank_df=rank_df)
+    # The deep closes, as Actions and the Dashboard get: the record replays months in
+    # which since-departed members were held or ranked, so today's members alone give
+    # another book (COST and RVTY for AES and LH, 25 Dec 2026).
+    render_portfolio_view(deep_adj_close, rank_df)
 
 
 def _page_watchlist() -> None:
