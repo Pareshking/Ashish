@@ -2197,3 +2197,39 @@ points deeper than L's. Otherwise the live rules stay and the owner decides with
 2011-2026 must first give F2 within 2 points a year of our own store's 16.95%, or the comparison is not used.
 
 **Expected:** F2 ahead in 1996-1999, badly hurt in 2000-2002, and a deeper fall than the index.
+
+### Stage 12 results (25 Dec 2026)
+
+A year, mean of four start dates, and the mean of their worst falls. Costs 10 bps unless said.
+
+| Period | L (live rules) | F2 | F2W (worst case) | S&P 500 |
+|---|---|---|---|---|
+| Unseen: Dec 1996 to Feb 2011 | 7.24% (-46.9%) | 8.47% (-50.1%) | 6.37% (-54.3%) | 5.97% (-55.2%) |
+| The same at 50 bps | 5.13% | 5.99% | 3.90% | 5.97% |
+| Dec 1996 to Nov 2006 | 11.58% | 13.08% | 9.23% | 8.24% |
+| **Dec 2006 to Nov 2016 (asked)** | 5.64% | 5.94% | 6.64% | 6.81% |
+| Dec 1996 to Nov 2016 | 8.54% | 9.42% | 7.91% | 7.52% |
+| The same at 50 bps | 6.45% | 6.98% | 5.47% | 7.52% |
+| Dec 2016 to Oct 2026, this data | 13.99% | 19.91% | 19.91% | 15.09% |
+
+| Condition | Result |
+|---|---|
+| Data agree with our store on 2011-2026 (within 2 points) | Yes: 16.85% against 16.95% |
+| F2 ahead of L and of the S&P 500, on average and at 3 of 4 start dates | Yes: 4 of 4 for both |
+| F2W ahead of L | **No**: 6.37% against 7.24%, behind at all four start dates |
+| F2's worst fall at most 5 points deeper than L's | Yes: 3.2 points |
+
+**Verdict: the switch is not supported; the live rules stay and the owner decides.** F2's lead over L on the unseen years
+is 1.2 points a year against almost 6 since December 2016, was seen in 77% of resampled histories, and rests on how the dead companies
+are sized. In the ten years before the last ten, F2 trailed the index at two of four start dates and on average.
+
+**How much is missing.** Of the names F2 held in 1996-2006, 34% had no volume (28% of the money); in 2006-2011, 10-11%
+(9-10%); since 2011, 1%. F2W puts 81% of the money of 1996-2006 into those names, so it is an extreme and not an
+estimate. The data cannot say where between the two the truth lies.
+
+**Checked:** no book held EHC (2003), SIVB or SBNY (2023) when they left the index with their price stopped; their collapse is therefore
+not hidden. **Not checked:** volumes or sizes of the dead companies from another source; sectors (31-45% of the
+holdings before 2011 have no known sector, so the 40% cap binds less than it would have); tax. F2 resets every month and
+turns over about 545% a year, so in a taxable account most gains are taxed each year as short-term ones.
+
+**Expected and wrong:** the worst fall was shallower than the index's, not deeper.

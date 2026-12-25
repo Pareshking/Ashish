@@ -4,7 +4,7 @@
     python scripts/research_long_history.py run --data DIR --out OUT [--workers 4]
     python scripts/research_long_history.py report --data DIR --out OUT
 
-DIR holds prices.parquet, membership_intervals.parquet and exit_gaps.csv of
+DIR holds prices.parquet and membership_intervals.parquet of
 github:Johnbrick123/sp500-data (public, no licence file: read locally, never
 committed) and spy.csv (Date, Close: SPY with dividends, Yahoo). Every S&P 500
 member is priced on every day, the dead ones from CRSP - but those have no volume,
@@ -36,8 +36,9 @@ BOOKS = ("L", "F2", "F2W")
 COSTS = (10.0, 50.0)
 PERIODS = {"1996-12 to 2006-11": ("1996-12-31", "2006-11-30"), "2006-12 to 2016-11 (asked)": ("2006-11-30", "2016-11-30"),
            "unseen: 1996-12 to 2011-02": ("1996-12-31", "2011-02-28"),
-           "2016-12 to 2026-11, this data": ("2016-11-30", "2026-11-30"),
-           "2011-03 to 2026-11, this data": ("2011-02-28", "2026-11-30")}
+           "1996-12 to 2016-11": ("1996-12-31", "2016-11-30"),
+           "2016-12 to 2026-10, this data": ("2016-11-30", "2026-11-30"),
+           "2011-03 to 2026-10, this data": ("2011-02-28", "2026-11-30")}
 _D: dict = {}
 
 
@@ -75,10 +76,9 @@ def load(data: Path) -> dict:
     close = wide["adj_close"]
     spy = pd.read_csv(data / "spy.csv", index_col=0, parse_dates=True)["Close"]
     close = close[close.index.isin(spy.index)]
-    gaps = pd.read_csv(data / "exit_gaps.csv")
     size = R.traded_value(wide["close"], wide["volume"]).reindex(close.index)
     size = size.where(wide["volume"].reindex(close.index).gt(0).rolling(63, min_periods=1).sum() > 0)
-    return {"close": close, "size": size, "spy": spy.reindex(close.index), "gaps": gaps,
+    return {"close": close, "size": size, "spy": spy.reindex(close.index),
             "membership": timeline(iv, close.index[close.index >= "1995-12-01"]), "sector_map": sectors(close.columns)}
 
 
