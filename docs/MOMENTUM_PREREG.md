@@ -1697,3 +1697,38 @@ PTC: a $205 cash offer from Schneider Electric announced 5 Oct 2026, seen in sea
 results only. So every one of the 47 names was in a deal or left; the weakest evidence is
 PTC's. Limit: the rule needs about two months of pinned prices, so it acts late (AES would
 have been flagged from the end of June 2026; May read 5.09%).
+
+## Stage 8: a cut-off at the median rise (written 25 Dec 2026, before any run)
+
+Owner (25 Dec): "We can take median return of ROC for all positive rate of change stocks
+for cut off (just one idea to test, if it helps)".
+
+Rule. At each signal, over a window W, take the index members whose return (closes with
+dividends) is above zero. The cut-off is the median of those returns. A stock below it is
+not eligible: not bought, and sold if held. Scores do not change. The owner named no window,
+so three are run: R3, R6 and R12 (63, 126 and 252 sessions). A stock without a full window is
+not eligible.
+
+Test. Base = the prereg base with Rule P on (stage 7). Offsets 0/5/10/15, 10 and 20 bps,
+the primary sample, verdicts by section 3.3 (kind: selection, CAGR gap). Three variants are
+three chances to be lucky; a single pass among them is a candidate, not a finding.
+
+Second question, on identification: does the cut-off catch takeovers as well as Rule P does?
+Counted on the 141 pinned member-months of stage 7: how many fall below the cut-off, and how
+many ordinary qualified stocks it removes with them.
+
+### Result (25 Dec 2026): not adopted
+
+2 Mar 2011 - 30 Nov 2026, 10 bps, mean of four offsets. Base (with Rule P) 13.15% a year,
+maximum drawdown -33.7%.
+
+| Window | Gap a year (90% range) | Ahead in draws | Halves | By offset | Drawdown gap | Turnover gap | At 20 bps | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| R3 | +0.21 (-0.50 to +0.86) | 68.0% | +0.98 / -0.58 | +0.20 +0.05 +0.43 +0.17 | +0.75 | +32 | +0.17 | inconclusive |
+| R6 | +0.18 (-0.15 to +0.60) | 82.2% | -0.16 / +0.54 | +0.38 -0.59 +0.41 +0.53 | +1.03 | -5 | +0.19 | inconclusive |
+| R12 | -0.24 (-1.09 to +0.44) | 25.1% | -0.02 / -0.47 | +0.19 -0.57 -0.43 -0.17 | +1.17 | -17 | -0.22 | reject |
+
+As a takeover filter it is worse than Rule P. Of 134 month-ends when a pinned stock
+passed the two trend filters, the cut-off removes 110 (R3), 52 (R6) or 34 (R12), and with
+them half of all ordinary qualified stocks (26,080 of 51,681 for R3). It would have caught AES on R3 but
+passes PTC today: the jump on the announcement keeps its 3-month return at +43%.
