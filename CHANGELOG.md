@@ -18,6 +18,13 @@
 - Actions says when an unranked holding last had a price and why it has no rule. Portfolio no longer lists its industry as a dash.
 - Text left over from the Indian site is corrected (index names, universe, benchmark, example symbols, file name).
 
+## Unreleased: ranked among its own index
+
+- Screener ranks are scored among the index's own stocks. 97 former members still trading were scored beside them: 204 of 502 ranks moved, by at most 4 places; the top 20 and top 40 names are unchanged. A halted member stays in the table, and a half-published session is no longer ranked.
+- The 10-month rule counts a month on its last trading day, not when the next month opens.
+- The 1M and 6M comparisons on Breadth and Sectors open on the same day as the Screener's returns.
+- Momentum health is measured on the S&P 1500 as it stood from December 2019 (from the next monthly build), not on every stock in the store.
+
 ## Unreleased: older spin-off days
 
 - International Paper: the fall of 2.1% shown for 7 Dec 2026 (DS Smith spin-off) was a rise of 9.5%; Yahoo had not adjusted the earlier prices. Its S&P 500 rank moves from 450 to 374.
