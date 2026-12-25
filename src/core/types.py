@@ -1,5 +1,5 @@
 """
-Type definitions, enums, and dataclasses for NSE Momentum Dashboard.
+Type definitions, enums, and dataclasses for the US Momentum Terminal.
 Ensures strict type-safety across quant engines, loaders, backtesters, and UI layers.
 """
 
@@ -15,13 +15,6 @@ class MarketRegime(str, Enum):
     UNKNOWN = "UNKNOWN"
 
 
-class WeightMethod(str, Enum):
-    EQUAL_WEIGHT = "Equal Weight"
-    INVERSE_VOLATILITY = "Inverse Volatility"
-
-
-
-
 @dataclass(frozen=True)
 class SignalAlert:
     """Automated market & momentum signal notification."""
@@ -33,7 +26,7 @@ class SignalAlert:
 
 @dataclass(frozen=True)
 class RegimeData:
-    """Market regime telemetry against benchmark 200 DMA."""
+    """The benchmark against its 200-day EMA (``dma_200``)."""
     status: MarketRegime
     current_price: float
     dma_200: float

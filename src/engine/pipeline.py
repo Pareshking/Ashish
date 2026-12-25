@@ -22,6 +22,7 @@ import hashlib
 import numpy as np
 import pandas as pd
 
+from src.core.tickers import normalise_symbol
 from src.engine.calendar_momentum import _apply_weight_composite, _compute_period_z_scores
 from src.engine.momentum import ATR_DERIVED_COLUMNS, MomentumEngine
 
@@ -29,7 +30,8 @@ from src.engine.momentum import ATR_DERIVED_COLUMNS, MomentumEngine
 # table recorded under a different version is discarded rather than trusted:
 # the whole contract is that the artifact equals what the engine would have
 # computed, and a changed engine breaks exactly that.
-_PIPELINE_TAG: str = "v4_calendar_periods"
+# v5: scored among the universe's own stocks; v4 also counted former members.
+_PIPELINE_TAG: str = "v5_universe_only"
 
 # A ranking artifact must contain every current-universe symbol. The previous
 # 90% floor allowed a 749/750 session to be treated as complete, after which
@@ -158,12 +160,11 @@ def symbols_fingerprint(symbols) -> str:
 # calendar_momentum). So a symbol with no print on the final session scores NaN
 # across every horizon and leaves the table entirely.
 #
-# That is correct per symbol and wrong for the universe, because Yahoo
-# publishes an Indian session over about two days. Measured on the live
-# snapshot for 2026-09-17: 20% of the universe at 23:30 ET that night, 50% by
-# the next morning, 100% a day later. Ranking on that session does not produce
+# That is correct per symbol and wrong for the universe when the vendor
+# publishes a session in pieces: on 23 Dec 2026 Yahoo had 4 of 1,502 members'
+# 22 Dec closes at 07:14 UTC. Ranking on that session does not produce
 # a fresher table, it produces a table of whichever half the vendor happened to
-# publish first -- 378 names instead of 750, selected by vendor latency.
+# publish first, selected by vendor latency.
 #
 # Until 2026-09-18 this never showed, because the coverage floor deleted the
 # thin session outright and the ranking landed on the previous one by accident.
@@ -282,6 +283,32 @@ def _trim_to_ranked_session(*frames):
     return out, cutoff
 
 
+def _universe_only(idx_info: pd.DataFrame | None, *frames):
+    """Each frame with the ranked universe's columns only.
+
+    price_source's adjusted close also carries every former member of the main
+    index (the backtest needs them), 97 of them still trading on 24 Dec 2026.
+    Left in, they moved every z-score's mean and spread -- 204 of 502 ranks --
+    so the Screener disagreed with the book, which scores among that day's
+    members (rank_history.snapshots). They also broke the choice of session: a
+    former member that stops trading drags coverage under the floor, and the
+    hundreds already gone always count as missing, so no halted member was
+    ever carried (it left the table) and a half-published session was ranked.
+    """
+    if idx_info is None or "Symbol" not in getattr(idx_info, "columns", ()):
+        return frames
+    members = {normalise_symbol(s) for s in idx_info["Symbol"]}
+
+    def cut(frame):
+        if not isinstance(frame, pd.DataFrame) or frame.empty:
+            return frame
+        keep = [normalise_symbol(c) in members for c in frame.columns]
+        # No overlap is a labelling fault, reported by ranking_diagnostics.
+        return frame if all(keep) or not any(keep) else frame.loc[:, keep]
+
+    return tuple(cut(f) for f in frames)
+
+
 def build_engine(
     adj_close: pd.DataFrame,
     high_prices: pd.DataFrame,
@@ -293,6 +320,9 @@ def build_engine(
     corporate_actions: list | None = None,
 ) -> MomentumEngine:
     """The expensive half: everything that does not depend on the weights."""
+    adj_close, high_prices, low_prices, close_prices, volume_data = _universe_only(
+        idx_info, adj_close, high_prices, low_prices, close_prices, volume_data
+    )
     carried = carried_symbols(adj_close)
     if carried:
         from src.core import startup_metrics as metrics
@@ -396,6 +426,7 @@ def rank_with_weights(
     # The engine was built on the trimmed frames; these two are handed straight
     # to get_rankings, so they have to stop on the same session or the table
     # reads its prices one row past everything it scored.
+    close_prices, high_prices = _universe_only(idx_info, close_prices, high_prices)
     carried = getattr(calc, "carried_symbols", [])
     close_prices, high_prices = (
         carry_last_prints(f, carried) for f in (close_prices, high_prices)

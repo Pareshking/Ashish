@@ -112,7 +112,8 @@ def load(symbols, *, start: str | None = None, prices_dir: str = ps.PRICES_DIR) 
         return recent[col].reindex(index=close.index, columns=close.columns)
 
     frames = PriceFrames(
-        adj_close=deep_adj.loc[deep_adj.index >= cut],
+        # The ranked stocks only: former members in here were scored beside them.
+        adj_close=deep_adj.loc[deep_adj.index >= cut, close.columns],
         close=close,
         high=_w("High"),
         low=_w("Low"),

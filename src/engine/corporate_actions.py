@@ -19,6 +19,8 @@ from typing import Any
 
 import pandas as pd
 
+from src.core.logger import logger
+
 LOG_PATH = Path(__file__).resolve().parents[2] / "data" / "corporate_actions_log.json"
 
 
@@ -29,7 +31,8 @@ def load_events(path: str | Path = LOG_PATH, fo_symbols: set[str] | None = None)
         return []
     try:
         raw = json.loads(p.read_text())
-    except Exception:  # noqa: BLE001 - an unreadable log is no events, logged by the audit
+    except (OSError, ValueError) as exc:
+        logger.error("%s is unreadable (%s): its corrections are NOT applied.", p, exc)
         return []
     events = raw.get("events", raw) if isinstance(raw, dict) else raw
     return [e for e in events if e.get("symbol") and e.get("date") and float(e.get("ratio") or 0) > 0]

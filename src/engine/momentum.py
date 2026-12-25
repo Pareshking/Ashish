@@ -13,7 +13,7 @@ out to Yahoo mid-calculation), and none paid for the surface area it cost.
 
 from __future__ import annotations
 
-from typing import Any, Sequence
+from typing import Sequence
 
 import numpy as np
 import pandas as pd
@@ -277,12 +277,12 @@ class MomentumEngine:
         close_src = (close_prices_df if close_prices_df is not None else self.close).copy()
         # The 52-week and all-time high gates read the DAY CLOSE, not the
         # intraday high (owner, 10 Nov 2026: "Must be day close value").
-        # The backtester and rank_history always measured the high from
-        # adjusted closes (backtester._rolling_high_at, rank_history), so the
-        # screener's intraday high made its gate strictly harder: a name the
-        # backtest would buy could sit "below its 52-week high" here only
-        # because the comparison used a spike the close never reached
-        # (duplicate audit, 10 Nov 2026). One rule, and it is the checkable one.
+        # These are split-adjusted closes, dividends NOT added back, as quoted.
+        # The backtester and rank_history apply the same two gates to closes
+        # with dividends, so the two can differ: on 24 Dec 2026, 239 stocks
+        # qualified here and 247 there (none of the 8 in the top 40).
+        # The ATH below is still the higher of the store's INTRADAY highs
+        # (data/all_time_highs.csv) and these closes.
         high_src = close_src.copy()
         close_src.columns = [normalise_symbol(c) for c in close_src.columns]
         high_src.columns = [normalise_symbol(c) for c in high_src.columns]
@@ -497,7 +497,7 @@ class MomentumEngine:
             "universe": int(len(rank_df)),
             # Distinguishes a symbol-namespace mismatch from thin history. If
             # this is 0 while price columns exist, the price frame is keyed
-            # differently from the universe (e.g. "RELIANCE.NS" vs "RELIANCE")
+            # differently from the universe (e.g. "BRK.B" vs "BRK-B")
             # and every Score maps to NaN no matter how good the data is.
             "price_columns": int(len(price_symbols)),
             "symbols_matching_prices": int(len(universe_symbols & price_symbols)),
@@ -613,52 +613,3 @@ class MomentumEngine:
         )
 
         return rank_df.sort_values("Rank").reset_index(drop=True)
-
-    # ── Industry Rankings ────────────────────────────────────────────────────
-    def get_industry_rankings(
-        self,
-        rank_df: pd.DataFrame,
-        industry_col: str = "Industry",
-    ) -> pd.DataFrame:
-        """Aggregates stock ranks into institutional industry rankings."""
-        if industry_col not in rank_df.columns:
-            return pd.DataFrame()
-
-        groups = rank_df.groupby(industry_col)
-        rows: list[dict[str, Any]] = []
-        for ind_name, grp in groups:
-            if len(grp) < 2 or not ind_name or str(ind_name).strip() in ("", "nan"):
-                continue
-            sorted_g = grp.sort_values("Rank")
-            top_syms = sorted_g["Symbol"].tolist()
-            rows.append(
-                {
-                    "Industry": ind_name,
-                    "Stocks": len(grp),
-                    "Avg Score": grp["Score"].mean() if "Score" in grp.columns else 0.0,
-                    "3M Return": (
-                        grp["3M Return"].median() if "3M Return" in grp.columns else 0.0
-                    ),
-                    "6M Return": (
-                        grp["6M Return"].median() if "6M Return" in grp.columns else 0.0
-                    ),
-                    "Top 1": top_syms[0] if len(top_syms) > 0 else "—",
-                    "Top 2": top_syms[1] if len(top_syms) > 1 else "—",
-                    "Top 3": top_syms[2] if len(top_syms) > 2 else "—",
-                    "Top 4": top_syms[3] if len(top_syms) > 3 else "—",
-                    "Top 5": top_syms[4] if len(top_syms) > 4 else "—",
-                }
-            )
-
-        ind_df = pd.DataFrame(rows)
-        if ind_df.empty:
-            return ind_df
-        ind_df["Rank"] = (
-            ind_df["Avg Score"].rank(ascending=False, method="min").astype(int)
-        )
-        return (
-            ind_df.sort_values("Rank")
-            .drop(columns=["Avg Score"])
-            .reset_index(drop=True)
-        )
-

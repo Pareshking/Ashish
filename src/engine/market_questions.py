@@ -5,7 +5,7 @@ sources as the data).
 * Are most stocks taking part?  (breadth of the ranked universe)
 * Is the market in an uptrend?  (S&P 500 and the size indices against their
   averages and highs)
-* What is leading?               (size indices and NSE industries against the
+* What is leading?               (size indices and GICS sectors against the
   S&P 500)
 
 Each answer is a set of measures that vote with stated cut-offs, read now, a
@@ -21,6 +21,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
+
+from src.core.market_time import is_last_session_of_month
 
 UP, MID, DOWN = "up", "mid", "down"
 
@@ -65,6 +67,16 @@ def _on_or_before(index: pd.DatetimeIndex, when: pd.Timestamp) -> pd.Timestamp |
     except TypeError:
         return None
     return None if pos < 0 else index[pos]
+
+
+def _on_or_after(index: pd.DatetimeIndex, when: pd.Timestamp) -> pd.Timestamp | None:
+    """The first index entry at or after `when`; None when the index starts
+    later. A return window opens here, as the Screener's returns and the size
+    table's do (calendar_start_positions)."""
+    if _on_or_before(index, when) is None:
+        return None
+    pos = index.searchsorted(when, side="left")
+    return None if pos >= len(index) else index[pos]
 
 
 def anchor_dates(index: pd.DatetimeIndex) -> dict[str, pd.Timestamp | None]:
@@ -262,8 +274,7 @@ def ten_month_gap(close: pd.Series, when: pd.Timestamp | None) -> float | None:
     if s.empty:
         return None
     month_ends = s.groupby(s.index.to_period("M")).last()
-    if month_ends.index[-1] == pd.Timestamp(when).to_period("M") and s.index[-1] < (
-            pd.Timestamp(when).to_period("M").to_timestamp(how="end").normalize()):
+    if month_ends.index[-1] == pd.Timestamp(when).to_period("M") and not is_last_session_of_month(s.index[-1]):
         month_ends = month_ends.iloc[:-1]       # the month is not over yet
     if len(month_ends) < 10:
         return None
@@ -296,8 +307,12 @@ LARGE = "S&P 500"   # its name among the size indices
 
 
 def _ten_month_series(close: pd.Series) -> pd.Series:
-    """The 10-month rule's reading at each month end, in percent."""
-    m = close.dropna().groupby(close.dropna().index.to_period("M")).last()
+    """The 10-month rule's reading at each month end, in percent. The month in
+    progress is left out, as in ``ten_month_gap``."""
+    s = close.dropna()
+    m = s.groupby(s.index.to_period("M")).last()
+    if len(s) and not is_last_session_of_month(s.index[-1]):
+        m = m.iloc[:-1]
     m.index = m.index.to_timestamp(how="end").normalize()
     return ((m / m.rolling(10).mean() - 1) * 100).dropna()
 
@@ -341,7 +356,9 @@ def trend_answer(bench: pd.Series, size_closes: dict[str, pd.Series] | None,
         ms.append(_measure("Stocks above their 200D EMA", "pct",
                            [_f(s.get(_on_or_before(s.index, d[k]))) if d[k] is not None and
                             _on_or_before(s.index, d[k]) is not None else None for k in keys],
-                           60, 40, "60% or more is up, 40% or less is down", history=s.iloc[200:]))
+                           60, 40, "60% or more is up, 40% or less is down",
+                           # the same span as the breadth question's reading of it
+                           history=share_above_200.iloc[200:]))
     return _answer("Is the market in an uptrend?", ms,
                    ("Strong downtrend", "Downtrend", "No clear trend", "Uptrend", "Strong uptrend"),
                    lambda word, m: _trend_sentence(word, ms))
@@ -366,15 +383,13 @@ class Leaders:
 def _rel(close: pd.Series, bench: pd.Series, when: pd.Timestamp, months: int) -> float | None:
     """The index's return less the S&P 500's over the SAME dates: both end on
     the index's own last close on or before `when` and start on its close a
-    calendar span earlier. On 7 Nov the R2 index file was still weekly and
-    ended on an earlier day than the S&P 500; comparing each series to its
-    own last close mixed two windows (Microcap 250 read +7.0 pts, +3.7 on
-    the same dates)."""
+    calendar span earlier. An index file that ends a day before the S&P 500's
+    would otherwise be compared over a different window."""
     s, b = close.dropna(), bench.dropna()
     t1 = _on_or_before(s.index, when)
     if t1 is None:
         return None
-    t0 = _on_or_before(s.index, t1 - pd.DateOffset(months=months))
+    t0 = _on_or_after(s.index, t1 - pd.DateOffset(months=months))
     if t0 is None:
         return None
     b1, b0 = _on_or_before(b.index, t1), _on_or_before(b.index, t0)
@@ -402,8 +417,9 @@ def leaders_answer(prices: pd.DataFrame, industry: pd.Series, bench: pd.Series,
             continue
         rel = {}
         for m in (6, 1):
-            t0 = _on_or_before(prices.index, when - pd.DateOffset(months=m))
-            b0, b1 = _on_or_before(b.index, when - pd.DateOffset(months=m)), _on_or_before(b.index, when)
+            t0 = _on_or_after(prices.index, when - pd.DateOffset(months=m))
+            b0 = None if t0 is None else _on_or_before(b.index, t0)
+            b1 = _on_or_before(b.index, when)
             if t0 is None or b0 is None or b1 is None:
                 rel[m] = None
                 continue

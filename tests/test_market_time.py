@@ -31,3 +31,16 @@ def test_utc_reference_is_converted():
 def test_trading_days_behind_counts_sessions():
     assert mt.trading_days_behind(date(2026, 11, 6), today=date(2026, 11, 9)) == 1
     assert mt.trading_days_behind(date(2026, 11, 25), today=date(2026, 11, 27)) == 1
+
+
+def test_a_date_beyond_the_horizon_has_no_count():
+    # It read "30 trading days behind" however old the data was.
+    assert mt.trading_days_behind(date(2024, 1, 2), today=date(2026, 12, 24)) is None
+    assert mt.trading_days_behind(date(2026, 12, 20), today=date(2026, 12, 24)) == 4   # a Sunday
+
+
+def test_last_session_of_the_month_is_the_exchanges():
+    assert mt.is_last_session_of_month(date(2026, 1, 30))       # Friday; the 31st is a Saturday
+    assert mt.is_last_session_of_month(date(2024, 3, 28))       # the 29th was Good Friday
+    assert not mt.is_last_session_of_month(date(2026, 11, 27))  # Monday the 30th trades
+    assert not mt.is_last_session_of_month(date(2026, 12, 28))

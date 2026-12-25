@@ -6,15 +6,15 @@ well, and a momentum screen preferentially buys exactly those, so applying
 today's membership to a past month lets the strategy hold names it could not
 have known to hold. The result flatters, by an amount nobody can state.
 
-The fix is to know who was in the index at the time. That data was never
-purchased -- it is accumulating for free, because the daily sync commits
-data/indices/*.csv to git on every run. This module turns those snapshots into a
-queryable timeline.
+The fix is to know who was in the index at the time.
+data/membership_history.json is built from dated S&P 500, 400
+and 600 lists (docs/DATA_CORRECTNESS.md) and extended by the nightly sync. This
+module turns those snapshots into a queryable timeline.
 
 Storage is a baseline plus append-only diffs. Index membership changes rarely --
-NSE reconstitutes semi-annually -- so a full list per day would be almost
-entirely repetition. A baseline of ~750 symbols and a handful of small diffs
-stays small enough to commit daily for years.
+S&P rebalances quarterly -- so a full list per day would be almost entirely
+repetition. A baseline and small diffs stay small enough to commit daily for
+years.
 
 What it CANNOT do is reconstruct membership before the first snapshot. Ask for a
 date before coverage and you get None, not a guess. A silent fallback to today's
@@ -185,22 +185,6 @@ def members_on(history: dict[str, Any], on: Any, *, canonical: bool = False) -> 
     return members
 
 
-def describe(history: dict[str, Any]) -> dict[str, Any]:
-    first, last = coverage(history)
-    changes = history.get("changes") or []
-    churn = sum(
-        len(c.get("added") or []) + len(c.get("removed") or []) for c in changes
-    )
-    return {
-        "index": history.get("index", DEFAULT_INDEX),
-        "first": first.isoformat() if first else None,
-        "last": last.isoformat() if last else None,
-        "snapshots_with_changes": len(changes),
-        "total_churn": churn,
-        "current_size": len(members_on(history, last)) if last else 0,
-    }
-
-
 def load_history_or_none(path: Path | str = HISTORY_PATH) -> dict[str, Any] | None:
     """The timeline if one is usable, else None — for callers that pass it to the backtester.
 
@@ -212,12 +196,14 @@ def load_history_or_none(path: Path | str = HISTORY_PATH) -> dict[str, Any] | No
 
     A missing or empty history still yields None, because None is the honest
     answer and the backtester counts it (``current_universe_periods``) rather
-    than hiding it. A corrupt file is reported by ``load_history`` and swallowed
-    here only to the extent of returning None: the app must render, but it must
+    than hiding it. A corrupt file is logged as an error and
+    returns None: the app must render, but it must
     not claim point-in-time coverage it does not have.
     """
     try:
         history = load_history(path)
-    except (ValueError, OSError):
+    except (ValueError, OSError) as exc:
+        logger.error("Membership history %s is unreadable (%s): past months would be scored "
+                     "on today's members.", path, exc)
         return None
     return history if history.get("baseline") else None

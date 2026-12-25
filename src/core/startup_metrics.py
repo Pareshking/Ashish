@@ -176,7 +176,7 @@ def memory_checkpoint(label: str) -> dict:
     if log_it:
         import logging
 
-        logging.getLogger("nse_momentum").info(
+        logging.getLogger("us_momentum").info(
             "Memory peak %d MB at %s (resident now %d MB, %.0fs after start).",
             peak // 2**20, label, int(values.get("VmRSS", 0)) // 2**20, values["at_s"],
         )

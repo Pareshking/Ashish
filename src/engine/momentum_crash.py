@@ -6,7 +6,8 @@ on our own long-only portfolio's backtest in 5-year blocks they gave no
 reliable signal: the book's lead over the S&P 500 vanished in flagged months
 in 2010-14 and 2020-24, reversed in 2025-26, and 2015-19 had none; the
 continuous readings changed sign between blocks.
-scripts/research/crash_state_vs_portfolio.py reproduces this.
+All of those figures, and those below, are the Indian original's (Paresh);
+nothing here has been measured on US data, and no page or script calls it.
 
 
 Daniel and Moskowitz, "Momentum crashes", Journal of Financial Economics
@@ -17,12 +18,11 @@ Their state variables: a bear-market flag (the market's past 24-month return
 below zero) and the market's variance over the prior 126 sessions.
 
 Checked on Indian data before use (owner, 8 Nov 2026): at each month-end from
-2010, the state from the S&P 500 (data/benchmarks.csv) against the next
-month's top-minus-bottom spread (data/momentum_health.csv). In the months
+2010, the state from its index against the next month's top-minus-bottom
+spread. In the months
 that were both bear and high-volatility the next month averaged -1.6 pts
 against +1.4 when calm, and three of the four worst months since 2010 (May
-2020, Dec 2011, Mar 2020) came in that state. `evidence` recomputes this from
-the committed files, so the page always shows the figures it rests on.
+2020, Dec 2011, Mar 2020) came in that state.
 
 High volatility is the top quarter of month-end readings, judged at each date
 against the readings before it (no look-ahead); today's reading is placed
