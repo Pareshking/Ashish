@@ -1,0 +1,4 @@
+Symbol,From,To,Company,Evidence
+AGN-201503,2009-12-31,2015-02-28,Allergan Inc,"The dataset has one AGN: Watson Pharmaceuticals, later Actavis, which took the name. Wikipedia's page revisions list both WPI (later ACT) and AGN at every month-end checked from Dec 2009 to 27 Feb 2015; checked 25 Dec 2026"
+CB-201601,2010-07-31,2015-12-31,Chubb Corp,"The dataset has one CB: ACE, which took the name in Jan 2016 and joined the index in Jul 2010. Wikipedia's page revisions list both ACE and CB from 30 Jul 2010 to 31 Dec 2015; checked 25 Dec 2026"
+JCI-201609,2010-08-31,2016-08-31,Johnson Controls Inc,"The dataset has one JCI: Tyco, which took the name in Sep 2016 and was in the index from Aug 2010. Wikipedia's page revisions list both TYC and JCI from 31 Aug 2010 to 30 Jun 2016; checked 25 Dec 2026"

@@ -9,6 +9,7 @@ import re
 import pandas as pd
 import streamlit as st
 
+from src.engine.exit_watch import qualified_ranks
 from src.core.market_time import ny_now
 
 from src.ui import page_kit as kit
@@ -84,6 +85,7 @@ def render_watchlist_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame | None 
         kit.empty("None of your symbols is in the ranked universe.")
     else:
         with kit.card("Your stocks", "wl_list"):
+            matched = matched.assign(**{"Qualified Rank": lambda d: d["Symbol"].map(qualified_ranks(rank_df))})
             render_screener_table(matched, adj_close, "Core")
 
     page_footer(rank_df)

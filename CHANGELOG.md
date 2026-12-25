@@ -2,6 +2,15 @@
 
 ## Unreleased: takeovers, and the full audit
 
+- The S&P 500 backtest read a month-old member list in 49 of 204 months: a list dated on a weekend month-end was not in force on the Friday before it. Fixed: the month-end backtest since 2011 returns 13.33% a year, not 13.62%. The frozen 2026 months stay as recorded (with the right lists March would read -5.75% for -6.71%, April +13.93% for +13.55%).
+- The old Allergan, Chubb and Johnson Controls were missing from the S&P 500's past, because each shares a ticker with the company that took its name. They are listed again; they have no prices yet.
+- Configuration's indices and score weights no longer change the model book's plan on Actions and the Dashboard, nor its figures on Portfolio.
+- "My holdings": the box no longer goes blank and then erases the list on Save; prices may carry thousands commas and keep all their digits; entries may be separated by spaces; what cannot be read is named and nothing is saved over the old list.
+- Configuration's Reset moves the sliders too. RRG's Play ends on today's positions, Clear clears, and a tail of 6 covers 6 steps.
+- The "Qualified" column is filled on Sectors, Watchlist and the stock page. Winners and Losers list closed trades only, as their counts say.
+- Buttons are no longer squeezed on touch screens wider than a phone.
+- The highs and lows table shows the traded price, not one lowered by later dividends.
+- Ten more wrong days corrected (ADEA, ALKS, CBSH, FLEX, SAFE, TR; 2010-2024), and Safehold is told apart from iStar in the S&P 600. No S&P 500 figure changes.
 - A stock whose price an agreed cash takeover holds in place (volatility under 5% a year over 42 sessions) is neither bought nor kept, from the 31 Dec 2026 ranking. Its small steady rise scored as momentum: AES sat in the book until its buyout closed. Today it applies to PTC. Past months are unchanged.
 - Portfolio showed another book than Actions and the Dashboard (COST and RVTY where the record holds AES and LH; December +2.05% against +1.89%): since earlier on 25 Dec it replayed the record on today's index members only. All pages now use the same prices.
 - From the 31 Dec 2026 ranking, a new stock that would get under 1% of the account (no cash, or no room in its sector) is not bought, and a held stock with a gap of up to five sessions in its prices is judged on its last close instead of being sold. Past months are unchanged.

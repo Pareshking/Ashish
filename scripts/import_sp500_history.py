@@ -42,6 +42,7 @@ import requests
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, ROOT)
 
+from src.core import market_time as mt  # noqa: E402
 from src.engine import index_universe as iu  # noqa: E402
 from src.engine import membership as mem  # noqa: E402
 
@@ -73,6 +74,18 @@ def extra_aliases(have: dict) -> dict:
     return out
 
 
+ADDITIONS = os.path.join(ROOT, "data", "membership_additions.csv")
+
+
+def additions() -> pd.DataFrame:
+    """Members the dataset lacks because it files two companies under one ticker."""
+    return pd.read_csv(ADDITIONS, parse_dates=["From", "To"])
+
+
+def with_additions(symbols: list[str], when: pd.Timestamp, table: pd.DataFrame) -> list[str]:
+    return sorted({*symbols, *(r.Symbol for r in table.itertuples() if r.From <= when <= r.To)})
+
+
 def epoch(symbols: list[str], when: pd.Timestamp, table: pd.DataFrame) -> list[str]:
     swap = {r.Symbol: r.StoredAs for r in table.itertuples() if when <= r.Until}
     return sorted(swap.get(s, s) for s in symbols)
@@ -93,11 +106,29 @@ def on(lists: pd.Series, when: pd.Timestamp) -> list[str]:
     return lists[lists.index <= when].iloc[-1]
 
 
+# Months whose returns are frozen in the track record: their lists keep the
+# calendar date they were ranked on (three fell on a weekend, so the last session
+# read the month before: Feb, May and Oct 2026).
+FROZEN = (pd.Period("2026-01", "M"), pd.Period("2026-11", "M"))
+
+
+def stamp(month_end: pd.Timestamp) -> pd.Timestamp:
+    """The month's last session: the day the strategy reads the list on. A list
+    dated Saturday the 30th is not yet in force on Friday the 29th."""
+    month = month_end.to_period("M")
+    if FROZEN[0] <= month <= FROZEN[1]:
+        return month_end
+    day = month_end
+    while not mt.is_session(day.date()):
+        day -= pd.Timedelta(days=1)
+    return day
+
+
 def build(lists: pd.Series, ours: dict, start: str, today: pd.Timestamp) -> tuple[dict, pd.DataFrame]:
     last = lists.index.max()
     month_ends = pd.date_range(pd.Period(start, "M").end_time.normalize(), today, freq="ME")
     sub = mem.empty_history("S&P 500")
-    table = reused()
+    table, extra = reused(), additions()
     report = []
     for me in month_ends:
         wiki = mem.members_on(ours, me) if pd.Timestamp(ours["baseline"]["date"]) <= me else None
@@ -108,7 +139,7 @@ def build(lists: pd.Series, ours: dict, start: str, today: pd.Timestamp) -> tupl
                                "WikipediaOnly": " ".join(sorted(set(wiki) - set(syms))), "Used": "dataset"})
         else:
             syms = sorted(wiki or [])
-        sub, _ = mem.record_snapshot(sub, me.date(), epoch(syms, me, table))
+        sub, _ = mem.record_snapshot(sub, stamp(me).date(), with_additions(epoch(syms, me, table), me, extra))
     # After the last month-end: the nightly snapshots already recorded.
     for c in ours.get("changes") or []:
         d = pd.Timestamp(c["date"])

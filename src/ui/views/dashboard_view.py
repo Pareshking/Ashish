@@ -199,7 +199,10 @@ def book_risk_html(res, as_of_record: pd.Timestamp | None) -> str:
 
 def render_dashboard_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
                           benchmark_close: pd.Series | None, system: str = "750",
-                          volume: pd.DataFrame | None = None) -> None:
+                          volume: pd.DataFrame | None = None,
+                          book_rank_df: pd.DataFrame | None = None) -> None:
+    """``book_rank_df``: the model book's own ranking, where the reader's differs."""
+    book_rank_df = rank_df if book_rank_df is None else book_rank_df
     cfg = TRACK_RECORD_CONFIG
     rules = Rules(buffer_n=int(cfg["buffer_n"]), high_pct=float(cfg["high_pct"]))
     as_of = (pd.Timestamp(adj_close.index[-1]) if adj_close is not None and len(adj_close)
@@ -218,8 +221,8 @@ def render_dashboard_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
         kit.note("No model book yet.", "The book forms once the strategy has its price history.")
         return
 
-    a = assess(rank_df, symbols, rules, prices=adj_close, membership=membership_for(system))
-    plan = plan_rebalance(rank_df, symbols, top_n=int(cfg["top_n"]), buffer_n=rules.buffer_n,
+    a = assess(book_rank_df, symbols, rules, prices=adj_close, membership=membership_for(system))
+    plan = plan_rebalance(book_rank_df, symbols, top_n=int(cfg["top_n"]), buffer_n=rules.buffer_n,
                           stock_cap=float(cfg["stock_cap"]), sector_cap=float(cfg["sector_cap"]), assessed=a)
     held = a[a["Symbol"].isin(plan.holds)]
     n_watch = int(held["status"].eq(WATCH).sum())

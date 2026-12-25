@@ -1784,3 +1784,10 @@ So Rule G has not been shown to help. In the history it only did what was named 
 three buyouts (PGN 2012, LO 2015, NLSN 2022) stayed one month longer, as cash. It is
 insurance for a hole in our prices on a live signal date, where the old rule would tell the
 owner to sell a sound stock.
+
+## Note, 25 Dec 2026: the lists behind these results
+
+Every result above at offset 0 was run on S&P 500 lists that were a month old in 49 of 204 months
+(docs/DATA_CORRECTNESS.md, "The S&P 500's lists checked against Wikipedia"). On the right lists the
+live rules at offset 0 return 13.33% a year, not 13.62%; offsets 5, 10 and 15 do not change. The
+other stages were not rerun, so their offset 0 figures are not comparable with new runs.

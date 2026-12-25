@@ -5,6 +5,7 @@ Layout under ``data/prices/`` (git is the store; owner, 10 Nov 2026):
   YYYY.parquet          closed years
   YYYY-MM.parquet       closed months of the current year
   daily/YYYY-MM-DD.parquet  each session of the current month
+  symbols/SYM.parquet   a symbol whose history was restated: all of it, up to that night
   actions.csv           Date, Symbol, Dividend, Split (from Yahoo)
 
 Rows are long: Date, Symbol, High, Low, Close, Volume. Close/High/Low are
@@ -12,7 +13,12 @@ Yahoo's SPLIT-adjusted prices. Dividend adjustment is computed on load from
 ``actions.csv`` (``adjusted_close``) rather than stored, because Yahoo's
 dividend-adjusted close restates every earlier row on every ex-date: storing it
 would rewrite every year's file several times a week. A split also restates the
-history; the sync handles that by rewriting the symbol everywhere it appears.
+history. Rewriting it in every year's file cost git 90 MB an event (eight between
+19 Nov and 23 Dec 2026), so a restated symbol gets a file of its own, about 0.1 MB:
+up to that file's last session it alone counts, and the symbol's rows in the shared
+files are ignored (they stay there, unread). Later sessions come from the shared files.
+Read prices only through this module: a file of ``data/prices`` read directly can hold
+such superseded rows.
 
 ``data/price_corrections.csv`` (evidence with each row) mends events Yahoo left
 out. The stored files stay as Yahoo gave them; ``read_long`` and ``read_wide``
@@ -115,6 +121,32 @@ def files(prices_dir: str = PRICES_DIR) -> dict[str, list[str]]:
     return {"years": years, "months": months, "days": days}
 
 
+def symbol_path(symbol: str, prices_dir: str = PRICES_DIR) -> str:
+    return os.path.join(prices_dir, "symbols", f"{symbol}.parquet")
+
+
+def symbol_files(prices_dir: str = PRICES_DIR) -> dict[str, str]:
+    """The symbols with a file of their own, and its path."""
+    return {os.path.basename(p)[:-len(".parquet")]: p
+            for p in sorted(glob.glob(os.path.join(prices_dir, "symbols", "*.parquet")))}
+
+
+def _own(prices_dir: str, columns: list[str] | None = None) -> tuple[pd.DataFrame, pd.Series]:
+    """Every row of the symbols' own files, and each such symbol's last session there."""
+    paths = symbol_files(prices_dir)
+    if not paths:
+        return normalise(None)[columns or COLUMNS], pd.Series(dtype="datetime64[ns]")
+    rows = pd.concat([pd.read_parquet(p, columns=columns) for p in paths.values()], ignore_index=True)
+    return rows, rows.groupby("Symbol")["Date"].max()
+
+
+def _shared_only(df: pd.DataFrame, until: pd.Series) -> pd.DataFrame:
+    """``df`` without the rows a symbol's own file supersedes."""
+    if until.empty:
+        return df
+    return df[~(df["Date"] <= df["Symbol"].astype(str).map(until))]
+
+
 def file_for(day: pd.Timestamp, today: pd.Timestamp, prices_dir: str = PRICES_DIR) -> str:
     """Where a session's rows belong, given which periods are closed by ``today``."""
     day, today = pd.Timestamp(day), pd.Timestamp(today)
@@ -145,8 +177,11 @@ def _path_holding(day: pd.Timestamp, prices_dir: str) -> str | None:
 def _stored_closes(keys: set[tuple[str, pd.Timestamp]], prices_dir: str) -> dict[tuple, float]:
     """The closes as stored for (symbol, session) pairs; each file opened once."""
     want: dict[str, set] = {}
+    _, until = _own(prices_dir, ["Date", "Symbol", "Close"])
     for key in keys:
         p = _path_holding(key[1], prices_dir)
+        if key[0] in until.index and key[1] <= until[key[0]]:
+            p = symbol_path(key[0], prices_dir)
         if p is not None:
             want.setdefault(p, set()).add(key)
     got: dict[tuple, float] = {}
@@ -209,7 +244,10 @@ def read_long(prices_dir: str = PRICES_DIR, start: str | None = None, corrected:
         paths = [p for p in paths if int(os.path.basename(p)[:4]) >= y0]
     if not paths:
         return normalise(None)
-    out = normalise(pd.concat([pd.read_parquet(p) for p in paths], ignore_index=True))
+    own, until = _own(prices_dir)
+    if start:
+        own = own[own["Date"].dt.year >= y0]
+    out = normalise(pd.concat([*(_shared_only(pd.read_parquet(p), until) for p in paths), own], ignore_index=True))
     if not corrected:
         return out
     for r in close_fixes(prices_dir).itertuples():
@@ -240,10 +278,17 @@ def read_columns(columns: list[str], prices_dir: str = PRICES_DIR, start: str | 
     import pyarrow.parquet as pq
 
     tables = []
-    for p in paths:
+    _, until = _own(prices_dir, ["Date", "Symbol"])
+    own_syms = pa.array(until.index.astype(str), type=pa.string())
+    mine = set(symbol_files(prices_dir).values())
+    for p in [*paths, *sorted(mine)]:
         # Symbol as a dictionary column: six million short strings as Python
         # objects were most of a cold start's peak memory.
         t = pq.read_table(p, columns=cols, read_dictionary=["Symbol"])
+        if len(until) and p not in mine:
+            at = pc.index_in(pc.cast(t["Symbol"], pa.string()), value_set=own_syms)
+            last = pc.take(pa.array(until.to_numpy(), type=t.schema.field("Date").type), at)
+            t = t.filter(pc.fill_null(pc.greater(t["Date"], last), True))
         if start:
             t = t.filter(pc.greater_equal(t["Date"], pa.scalar(pd.Timestamp(start), type=t.schema.field("Date").type)))
         if keep is not None:
@@ -275,6 +320,11 @@ def read_wide(columns: list[str], prices_dir: str = PRICES_DIR, start: str | Non
         for c in columns:
             pieces[c].append(df.pivot(index="Date", columns="Symbol", values=c))
         del df
+    own, until = _own(prices_dir, ["Date", "Symbol", *columns])
+    if start:
+        own = own[own["Date"] >= pd.Timestamp(start)]
+    if keep is not None:
+        own = own[own["Symbol"].isin(set(keep))]
     out = {}
     fixes = [r for r in active_corrections(prices_dir).itertuples() if keep is None or r.Symbol in set(keep)]
     prints = [r for r in close_fixes(prices_dir).itertuples() if keep is None or r.Symbol in set(keep)]
@@ -284,9 +334,15 @@ def read_wide(columns: list[str], prices_dir: str = PRICES_DIR, start: str | Non
             continue
         w = pd.concat(pieces[c], axis=0, sort=False)
         pieces[c] = []
+        w = w[~w.index.duplicated(keep="last")].sort_index().astype(dtype)
+        if len(own):
+            mine = own.pivot(index="Date", columns="Symbol", values=c).astype(dtype)
+            w = w.reindex(index=w.index.union(mine.index), columns=[*w.columns, *mine.columns.difference(w.columns)])
+            for s in mine.columns:
+                w.loc[w.index <= until[s], s] = np.nan
+                w.loc[mine.index[mine[s].notna()], s] = mine[s].dropna()
         if keep is not None:
             w = w.reindex(columns=[s for s in keep if s in w.columns])
-        w = w[~w.index.duplicated(keep="last")].sort_index().astype(dtype)
         w.index.name = "Date"
         w.columns.name = None
         for r in prints if c in PRICE_COLS else ():
@@ -308,6 +364,9 @@ def store(long: pd.DataFrame, today, prices_dir: str = PRICES_DIR) -> list[str]:
         return []
     written = []
     keys = long["Date"].map(lambda d: file_for(d, today, prices_dir))
+    _, until = _own(prices_dir, ["Date", "Symbol"])
+    own = long["Date"] <= long["Symbol"].map(until) if len(until) else pd.Series(False, index=long.index)
+    keys = keys.mask(own, long["Symbol"].map(lambda s: symbol_path(s, prices_dir)))
     for path, part in long.groupby(keys, sort=True):
         old = pd.read_parquet(path) if os.path.exists(path) else None
         merged = part if old is None else pd.concat([normalise(old), part], ignore_index=True)
@@ -318,19 +377,24 @@ def store(long: pd.DataFrame, today, prices_dir: str = PRICES_DIR) -> list[str]:
 
 def replace_symbol(symbol: str, history: pd.DataFrame, today, prices_dir: str = PRICES_DIR) -> list[str]:
     """Replace every stored row of ``symbol`` with ``history`` (after a split
-    restated it). Files the symbol is in but ``history`` does not reach lose
-    the symbol's rows."""
-    history = normalise(history)
-    written = []
+    restated it), in the symbol's own file. A shared file loses only rows later
+    than ``history``'s last, which would otherwise count beside it."""
+    history = normalise(history[history["Symbol"] == symbol])
+    if history.empty:
+        raise ValueError(f"no history to replace {symbol} with")
+    end, written = history["Date"].max(), []
     f = files(prices_dir)
     for path in f["years"] + f["months"] + f["days"]:
+        if os.path.basename(path)[:-len(".parquet")] < str(end.date())[:len(os.path.basename(path)) - len(".parquet")]:
+            continue                     # a closed period before the history's last session
         df = normalise(pd.read_parquet(path))
-        if not (df["Symbol"] == symbol).any():
-            continue
-        if write(df[df["Symbol"] != symbol], path):
+        late = (df["Symbol"] == symbol) & (df["Date"] > end)
+        if late.any() and write(df[~late], path):
             written.append(path)
-    written += store(history, today, prices_dir)
-    return sorted(set(written))
+    path = symbol_path(symbol, prices_dir)
+    if write(history, path):
+        written.append(path)
+    return sorted(written)
 
 
 def roll_up(today, prices_dir: str = PRICES_DIR) -> list[str]:
@@ -368,11 +432,12 @@ def read_action_corrections(path: str = ACTION_CORRECTIONS_FILE) -> pd.DataFrame
     return pd.read_csv(path, parse_dates=["Date"], dtype={"Symbol": str})
 
 
-def read_actions(path: str = ACTIONS_FILE, corrected: bool = True, prices_dir: str = PRICES_DIR) -> pd.DataFrame:
+def read_actions(path: str | None = None, corrected: bool = True, prices_dir: str = PRICES_DIR) -> pd.DataFrame:
     """Dividends and splits. ``corrected=False`` is Yahoo's record as stored:
     what the syncs rewrite. Corrected, a wrong record is replaced while it is
     still the one the correction was written for, and dividends paid before a
     corrected price event are scaled with the prices they were paid on."""
+    path = path or os.path.join(prices_dir, "actions.csv")
     if not os.path.exists(path):
         return pd.DataFrame(columns=ACTION_COLS)
     a = pd.read_csv(path, parse_dates=["Date"])[ACTION_COLS]

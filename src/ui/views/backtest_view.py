@@ -832,9 +832,9 @@ def _backtest_tab(
                         ct_df = ct_df[ct_df["Month"] == sel_m]
 
                     if tr_filter == "Winners":
-                        ct_df = ct_df[ct_df["Return %"] > 0]
+                        ct_df = ct_df[(ct_df["Return %"] > 0) & (ct_df["Status"] != "Open")]
                     elif tr_filter == "Losers":
-                        ct_df = ct_df[ct_df["Return %"] < 0]
+                        ct_df = ct_df[(ct_df["Return %"] < 0) & (ct_df["Status"] != "Open")]
                     elif tr_filter == "Open":
                         ct_df = ct_df[ct_df["Status"] == "Open"]
 

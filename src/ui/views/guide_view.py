@@ -132,7 +132,7 @@ as it stood at the last reset, paid from cash; when cash is short the new names 
 no holding is sold to pay for them. From the 31 Dec 2026 rebalance a new name that would get under 1% of
 the account, for want of cash or of room in its sector, is not bought. No sector is above 40% after a rebalance. The rule was chosen
 on the original Indian version of this strategy (Nifty 500, 2010&ndash;26). Tested here on the S&amp;P 500 as it stood
-(March 2011 to October 2026, before tax), both rules returned 13.5% a year. Months before the change keep the old rule.</p>
+(March 2011 to November 2026, before tax), the old rule returned 13.2% a year and this one 13.1%. Months before the change keep the old rule.</p>
 <p><b>Inverse volatility</b> can be tried in the Backtest: each holding's weight is proportional to
 one over its volatility over the last 63 sessions.</p>
 <pre>w_i = (1 / σ_i) / Σ_j (1 / σ_j)</pre>

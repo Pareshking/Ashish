@@ -67,7 +67,8 @@ def _highs_lows_chart(hl_df: pd.DataFrame, is_pct: bool) -> None:
 
 def render_breadth_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
                         history_prices: pd.DataFrame | None = None,
-                        benchmark_close: pd.Series | None = None) -> None:
+                        benchmark_close: pd.Series | None = None,
+                        closes: pd.DataFrame | None = None) -> None:
     """Two questions first (owner, 7 Nov: tipsheet's question pages as the
     model): are most stocks taking part, and is the market in an uptrend; each
     with its verdict, evidence, what changed and what would change it. Then
@@ -163,7 +164,8 @@ def render_breadth_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
         with kit.card("New highs against new lows", "br_hl"):
             _highs_lows_chart(hl_df, is_pct=hl_disp == "% of Universe")
 
-        hl_events_df = get_recent_hl_events(adj_close, rank_df, window=hl_window, lookback=20)
+        hl_events_df = get_recent_hl_events(adj_close, rank_df, window=hl_window, lookback=20,
+                                            closes=closes)
         with kit.card("Stocks making new highs and lows", "br_events", "last 20 sessions"):
             if hl_events_df.empty:
                 kit.caption("No stock made a new high or low in the last 20 sessions.")
@@ -177,6 +179,6 @@ def render_breadth_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
                     disp = hl_events_df[hl_events_df["Event"].str.contains("high", case=False)]
                 elif ev_sel == "Lows":
                     disp = hl_events_df[hl_events_df["Event"].str.contains("low", case=False)]
-                render_saas_table(disp.rename(columns={"Industry": "Sector"}), max_height=420)
+                render_saas_table(disp.rename(columns={"Industry": "Sector", "CMP": "Price"}), max_height=420)
 
     page_footer(rank_df)

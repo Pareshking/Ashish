@@ -220,6 +220,21 @@ def aliases(monthly: pd.DataFrame, current: pd.DataFrame) -> dict:
     return out
 
 
+def split_reused(timeline: dict, table: pd.DataFrame) -> dict:
+    """The timeline with a ticker two companies used told apart: until the date in
+    data/reused_tickers.csv the first one carries its own stored name."""
+    from scripts.import_sp500_history import epoch
+    from src.engine import membership as mem
+
+    out = mem.empty_history(timeline.get("index", ""))
+    # The handover needs a change of its own only where the list has one; a
+    # month-end is where these timelines change.
+    for d in [timeline["baseline"]["date"], *[c["date"] for c in timeline.get("changes") or []]]:
+        syms = epoch(sorted(mem.members_on(timeline, d)), pd.Timestamp(d), table)
+        out, _ = mem.record_snapshot(out, d, syms)
+    return {"baseline": out["baseline"], "changes": out["changes"]}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--start", default="2019-12")
@@ -269,6 +284,11 @@ def main(argv=None) -> int:
         if len(cur) and pd.Timestamp(as_of) > pd.Timestamp(m["Date"].max()):
             sub, _ = mem.record_snapshot(sub, as_of, cur)
         hist["indices"][key] = {"baseline": sub["baseline"], "changes": sub["changes"]}
+    from scripts.import_sp500_history import extra_aliases, reused
+    hist["aliases"] = extra_aliases(hist["aliases"])
+    hist.update(split_reused(hist, reused()))
+    for key in ("sp400", "sp600"):          # the S&P 500's is import_sp500_history's
+        hist["indices"][key] = split_reused(hist["indices"][key], reused())
     hist["source"] = ("Wikipedia revision history of the S&P 500/400/600 lists, the last revision "
                       "on or before each month-end close; today's snapshot from scripts/sync_universe.py")
     hist["caveats"] = notes

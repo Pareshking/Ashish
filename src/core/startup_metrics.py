@@ -224,6 +224,19 @@ def note(key: str, value) -> None:
         _facts[key] = value
 
 
+@contextmanager
+def facts_kept():
+    """Facts noted inside do not replace those of the page's own load."""
+    with _LOCK:
+        kept = dict(_facts)
+    try:
+        yield
+    finally:
+        with _LOCK:
+            _facts.clear()
+            _facts.update(kept)
+
+
 def note_if_changed(key: str, value) -> bool:
     """Report whether a value changed in this process since the last call.
 

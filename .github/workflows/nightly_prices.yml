@@ -28,12 +28,12 @@ jobs:
     env:
       PYTHONPATH: .
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           # The branch as it is when the job starts. A run that waited behind
           # another would otherwise begin from the commit before that one's.
           ref: ${{ github.ref_name }}
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version-file: .python-version
           cache: pip
@@ -105,7 +105,7 @@ jobs:
           gh release upload data-latest data_cache/rankings.parquet --clobber
       - name: Upload audit report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: price-audit
           path: reports/

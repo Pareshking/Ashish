@@ -43,13 +43,45 @@ def test_roll_up_merges_closed_periods(tmp_path):
     assert len(ps.read_long(str(tmp_path))) == 2
 
 
-def test_replace_symbol_rewrites_everywhere(tmp_path):
-    today = pd.Timestamp("2026-11-10")
-    ps.store(pd.concat([_rows(["2025-06-02", "2026-11-09"]), _rows(["2025-06-02"], sym="BBB")]), today, str(tmp_path))
-    ps.replace_symbol("AAA", _rows(["2025-06-02", "2026-11-09"], start=50.0), today, str(tmp_path))
-    back = ps.read_long(str(tmp_path))
-    assert back[back.Symbol == "AAA"]["Close"].tolist() == [50, 51]
+def _all_readers(d):
+    """AAA's closes by date from each reader, which must agree."""
+    want = ps.read_long(d)
+    want = want[want.Symbol == "AAA"].set_index("Date")["Close"]
+    wide = ps.read_wide(["Close"], d)["Close"]["AAA"].dropna()
+    cols = ps.read_columns(["Close"], d)
+    cols = cols[cols["Symbol"] == "AAA"].set_index("Date")["Close"].sort_index()
+    one = ps._stored_closes({("AAA", x) for x in want.index}, d)
+    assert wide.tolist() == cols.tolist() == want.tolist() == [one[("AAA", x)] for x in want.index]
+    assert list(wide.index) == list(cols.index) == list(want.index)
+    return dict(zip(want.index.strftime("%Y-%m-%d"), want.astype(float)))
+
+
+def test_a_restated_symbol_gets_its_own_file_and_the_shared_ones_stay(tmp_path):
+    # Rewriting all 18 year files cost git 90 MB for each split (Nov-Dec 2026).
+    d, today = str(tmp_path), pd.Timestamp("2026-11-10")
+    ps.store(pd.concat([_rows(["2025-06-02", "2025-06-03", "2026-11-09"]), _rows(["2025-06-02"], sym="BBB")]), today, d)
+    shared = {p: open(p, "rb").read() for v in ps.files(d).values() for p in v}
+    # The new history lacks 3 Jun: that row must not come back from the shared file.
+    written = ps.replace_symbol("AAA", _rows(["2025-06-02", "2026-11-09"], start=50.0), today, d)
+    assert written == [ps.symbol_path("AAA", d)]
+    assert all(open(p, "rb").read() == b for p, b in shared.items())
+    assert _all_readers(d) == {"2025-06-02": 50, "2026-11-09": 51}
+    back = ps.read_long(d)
     assert back[back.Symbol == "BBB"]["Close"].tolist() == [100]
+
+    # A later session goes to the shared files, a revised earlier one to its own.
+    later = ps.store(_rows(["2026-11-10"], start=52.0), today, d)
+    revised = ps.store(_rows(["2026-11-09"], start=51.5), today, d)
+    assert [os.path.basename(p) for p in later + revised] == ["2026-11-10.parquet", "AAA.parquet"]
+    want = {"2025-06-02": 50, "2026-11-09": 51.5, "2026-11-10": 52}
+    assert _all_readers(d) == want
+    ps.roll_up(pd.Timestamp("2027-01-04"), d)
+    assert _all_readers(d) == want
+    assert ps.read_wide(["Close"], d, start="2026-11-10")["Close"]["AAA"].tolist() == [52]
+
+    # Restated again, to an earlier last session: no old row survives after it.
+    ps.replace_symbol("AAA", _rows(["2025-06-02", "2026-11-09"], start=25.0), today, d)
+    assert _all_readers(d) == {"2025-06-02": 25, "2026-11-09": 26}
 
 
 def test_adjusted_close_total_return_convention():

@@ -282,7 +282,10 @@ function build(){
 function draw(){
   DATA.sectors.forEach((s,i)=>{
     const o = seriesFor(s);
-    chart.series[i].update({data:o.data, lineWidth:o.lineWidth, opacity:o.opacity, marker:o.marker, enableMouseTracking:o.enableMouseTracking, states:o.states}, false);
+    // The points one by one, in order: inside update() Highcharts pairs old and new
+    // points by x, and unsorted trails ended on the week before.
+    chart.series[i].setData(o.data, false, false, false);
+    chart.series[i].update({lineWidth:o.lineWidth, opacity:o.opacity, marker:o.marker, enableMouseTracking:o.enableMouseTracking, states:o.states}, false);
   });
   chart.redraw(false);
 }

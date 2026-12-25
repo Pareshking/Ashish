@@ -92,7 +92,7 @@ def load(symbols, *, start: str | None = None, prices_dir: str = ps.PRICES_DIR) 
     """(ranking frames, deep adjusted close) for ``symbols``; (None, None)
     when the store is empty or cannot reach the 12-month lookback."""
     symbols = list(symbols)
-    actions = ps.read_actions()
+    actions = ps.read_actions(prices_dir=prices_dir)
     # The deep history also carries every stock that was in the main index at
     # some month-end (under today's ticker where it was renamed): the record and
     # the backtest score each month on the index as it stood, and a member that
