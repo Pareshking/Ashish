@@ -1789,5 +1789,34 @@ owner to sell a sound stock.
 
 Every result above at offset 0 was run on S&P 500 lists that were a month old in 49 of 204 months
 (docs/DATA_CORRECTNESS.md, "The S&P 500's lists checked against Wikipedia"). On the right lists the
-live rules at offset 0 return 13.33% a year, not 13.62%; offsets 5, 10 and 15 do not change. The
-other stages were not rerun, so their offset 0 figures are not comparable with new runs.
+live rules at offset 0 return 13.33% a year, not 13.62%; offsets 5, 10 and 15 do not change. Stages 1 to 4 were rerun the same day (below); stages 5 to 9 were not.
+
+### Rerun on the right lists (25 Dec 2026)
+
+Same scripts and rules, the store at 12c400c, 2011-03-02 to 2026-11-30 (one month more than the
+first runs, and that month was -7.4% for the live book), offset means, 10 bps.
+
+| | First run: gap to the base | Rerun: gap to the base | Verdict 2011-2026 | Verdict 2020-2026 |
+|---|---|---|---|---|
+| Base (yearly return) | 13.53% | 12.96% | | |
+| S1 | +0.69 pt | +0.45 pt | inconclusive (same) | inconclusive (same) |
+| S2 (Sharpe) | +0.069 | +0.072 | **pass** (same) | **pass** (same) |
+| S3 (Sharpe) | +0.105 | +0.112 | inconclusive (same) | inconclusive (same) |
+| S4 | -0.04 pt | -0.08 pt | reject (same) | reject (was inconclusive) |
+| S5 | mechanical | mechanical | pass (same) | pass (same) |
+| S6 | -1.41 pt | -1.25 pt | reject (same) | inconclusive (was reject) |
+| S7 | +0.01 pt | -0.01 pt | inconclusive (same) | inconclusive (same) |
+| C1 (Sharpe) | +0.080 | +0.073 | inconclusive (same) | inconclusive (same) |
+| C2 | -0.70 pt | -0.76 pt | reject (same) | inconclusive (same) |
+| Stage 2: S1+S3+S5, out of sample | +1.16 pt | +1.55 pt | inconclusive (same choice) | |
+| F1 | +0.53 pt | +0.37 pt | inconclusive (same) | inconclusive |
+| F2 | +3.79 pt | +3.96 pt | inconclusive: turnover +48 (same) | inconclusive |
+| F3 | -2.25 pt | -1.95 pt | reject (same) | reject |
+| L, the live rules | +0.00 pt | +0.03 pt | inconclusive (same) | inconclusive (same) |
+| F2d | +1.01 pt over L | +0.96 pt over L | inconclusive (against the base) | inconclusive (against the base) |
+
+No verdict on the main sample changes. What does change is the level: the base returns 12.96% a
+year and the live rules 12.99%, against 13.55% for the S&P 500 with dividends over the same days
+(first run: 13.53% against 13.85%). Before tax, on this history, the live rules trail the index
+fund by about half a point a year, with a similar worst fall (-34.1% against -33.7%). 20 bps gaps
+and the halves are in the runs' reports and agree with the table.
