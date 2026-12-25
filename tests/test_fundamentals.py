@@ -71,7 +71,7 @@ def test_count_of_shares(stated, cover, before, want):
     assert SF.count_of_shares(stated, cover, before) == pytest.approx(want)
 
 
-def panel(shares=100.0, floats=(), closes=None, ev=(), filed="2015-02-10"):
+def panel(shares=100.0, floats=(), closes=None, ev=(), filed="2015-02-10", gone=False):
     idx = pd.bdate_range("2014-06-02", "2015-12-31")
     px = pd.DataFrame({"A": 10.0 if closes is None else closes}, index=idx, dtype=float)
     fund = pd.DataFrame({"Symbol": ["A"], "filed": [T(filed)], "period": [T("2014-12-31")], "shares": [shares],
@@ -79,7 +79,7 @@ def panel(shares=100.0, floats=(), closes=None, ev=(), filed="2015-02-10"):
     fl = pd.DataFrame(floats, columns=["Symbol", "end", "val", "filed"]).astype({"end": "datetime64[ns]",
                                                                                 "filed": "datetime64[ns]"})
     e = pd.DataFrame(ev, columns=["Symbol", "Date", "Price", "Shares"]).astype({"Date": "datetime64[ns]"})
-    return FP.Panel(fund, fl, px, e, pd.Series({"A": 1})), idx
+    return FP.Panel(fund, fl, px, e, pd.Series({"A": 1}), np.array([gone])), idx
 
 
 def test_a_filing_counts_from_the_next_session_and_goes_stale():
@@ -108,6 +108,15 @@ def test_value_is_rebuilt_only_where_the_float_exceeds_it():
     k = p.at(idx.get_loc("2015-03-02")).iloc[0]
     close = p.px[idx.get_loc("2015-03-02"), 0]
     assert k["rebuilt"] and k["cap"] == pytest.approx(3000 * close / p.px[idx.get_loc("2014-06-30"), 0])
+
+
+def test_a_missing_consolidation_is_caught_for_names_gone_only():
+    low = [("A", "2014-06-30", 5.0, "2015-02-10")]             # 1,000 by close x shares: 200 times the float
+    cap = {}
+    for gone in (True, False):
+        p, idx = panel(floats=low, gone=gone)
+        cap[gone] = p.at(idx.get_loc("2015-03-02"))["cap"].iloc[0]
+    assert cap == {True: pytest.approx(5), False: 1000}
 
 
 def test_a_spin_off_leaves_the_value_carried_from_the_float():

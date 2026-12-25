@@ -9,7 +9,9 @@ a name that has left the market, whose stored closes are total-return closes (no
 dividend or split rows), so that its early closes are too low. The public float
 each 10-K states (the shares outsiders hold, in dollars) can never exceed the
 whole company's value, so where close x shares falls below it, the value is
-rebuilt from the float instead.
+rebuilt from the float instead. A name that has left the market has no record
+of a share consolidation either (Chesapeake's 200 for 1 in 2020), which makes
+its early closes too high: many times the float, it is rebuilt too.
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ import pandas as pd
 
 STALE_DAYS = 200                               # the newest reported period may be this old, no older
 FLOAT_SHARE = 0.85                             # below this share of the float-based value, ours is wrong
+FLOAT_TIMES = 8.0                              # above this many times it, a consolidation is missing (names gone)
 # Events Yahoo writes as one ratio that hold a share consolidation AND a spin-off: the consolidation alone.
 CONSOLIDATIONS = {
     ("ITT", "2011-11-01"): 1 / 2, ("LDOS", "2013-09-30"): 1 / 4, ("WTW", "2016-01-05"): 0.3775,
@@ -69,10 +72,11 @@ class Panel:
     """``at(i)``: the figures known at the close of row i, one row a column of prices."""
 
     def __init__(self, fund: pd.DataFrame, floats: pd.DataFrame, split_close: pd.DataFrame, ev: pd.DataFrame,
-                 companies: pd.Series):
+                 companies: pd.Series, gone: np.ndarray):
         self.cols, self.idx = split_close.columns, split_close.index
         self.px = split_close.ffill(limit=5).to_numpy(float)
         fund = fund[fund["Symbol"].isin(self.cols)].sort_values("filed")
+        self.gone = gone                                         # no dividend or split rows
         self.fund, self.company = fund, companies.reindex(self.cols).to_numpy()
         self.ev = {s: g for s, g in ev[ev["Symbol"].isin(self.cols)].groupby("Symbol")}
         # Closes with spin-offs put back: times today's count of shares, the company's value on the day.
@@ -103,6 +107,7 @@ class Panel:
         own, outside = self.worth[i] * shares, self.outside[i]
         k["cap_shares"] = own
         with np.errstate(invalid="ignore"):
-            k["rebuilt"] = np.isfinite(outside) & ~(own >= FLOAT_SHARE * outside)
+            k["rebuilt"] = np.isfinite(outside) & (~(own >= FLOAT_SHARE * outside)
+                                                   | (self.gone & (own > FLOAT_TIMES * outside)))
         k["cap"] = np.where(k["filed"].notna(), np.where(k["rebuilt"], outside, own), np.nan)
         return k

@@ -115,10 +115,10 @@ class Fundamentals(P.Signals):
 
         super().__init__(inp, fr, offset)
         acts = ps.read_actions()
-        self.panel = Panel(fund, floats, inp["split_close"], events(acts, ps.active_corrections()),
-                           pd.read_csv(CIKS).groupby("Symbol")["CIK"].max())
         # A name that has left the market has no dividend rows: what it paid is read from its cash flows.
         self.no_rows = ~self.cols.isin(acts["Symbol"])
+        self.panel = Panel(fund, floats, inp["split_close"], events(acts, ps.active_corrections()),
+                           pd.read_csv(CIKS).groupby("Symbol")["CIK"].max(), self.no_rows)
         self.paid = dividends_paid(inp["split_close"], acts)
         self.split_px = inp["split_close"].ffill(limit=5).to_numpy(float)
         self.fin = self.sector == "Financials"
@@ -289,7 +289,7 @@ def cmd_run(args) -> None:
 
 
 def cmd_check(args) -> None:
-    P.against_etfs(Path(args.out), (("ALL", "SPY"), ("QX", "SPHQ"), ("EX", "SPVU")))
+    P.against_etfs(Path(args.out), (("ALL", "SPY"), ("QX", "SPHQ", "2016-04"), ("EX", "SPVU", "2015-11")))
 
 
 def cmd_report(args) -> None:

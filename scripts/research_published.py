@@ -410,11 +410,12 @@ def cmd_check(args) -> None:
     against_etfs(Path(args.out), (("LV", "SPLV"), ("JTV", "MTUM")))
 
 
-def against_etfs(out: Path, pairs: tuple[tuple[str, str], ...]) -> None:
+def against_etfs(out: Path, pairs: tuple[tuple[str, ...], ...]) -> None:
+    """Monthly returns beside a fund's: (strategy, fund[, first month the fund followed the index])."""
     import yfinance as yf
 
     res = {}
-    for name, etf in pairs:
+    for name, etf, *since in pairs:
         r = pd.read_parquet(out / "runs" / f"{R.run_label(name, 0, 10.0)}.parquet")["net"]
         px = yf.download(etf, start="2011-01-01", auto_adjust=True, progress=False)["Close"]
         px = (px.iloc[:, 0] if isinstance(px, pd.DataFrame) else px).dropna()
@@ -422,6 +423,10 @@ def against_etfs(out: Path, pairs: tuple[tuple[str, str], ...]) -> None:
         b = px.resample("ME").last().pct_change().dropna()
         b.index = b.index.to_period("M")
         m = pd.concat([a, b], axis=1, keys=["ours", "etf"]).dropna().iloc[1:]
+        m = m[m.index >= pd.Period(since[0], "M")] if since else m
+        if m.empty:
+            res[name] = {"ticker": etf, "months": 0}
+            continue
         res[name] = {"ticker": etf, "months": len(m), "first": str(m.index[0]), "last": str(m.index[-1]),
                      "corr": float(m.corr().iloc[0, 1]),
                      **{k: float((1 + m[k]).prod() ** (12 / len(m)) - 1) for k in ("ours", "etf")}}
