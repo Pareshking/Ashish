@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -31,7 +32,12 @@ from src.engine.momentum import ATR_DERIVED_COLUMNS, MomentumEngine
 # the whole contract is that the artifact equals what the engine would have
 # computed, and a changed engine breaks exactly that.
 # v5: scored among the universe's own stocks; v4 also counted former members.
-_PIPELINE_TAG: str = "v5_universe_only"
+# v6: filters on closes with dividends, all-time high on the close, Deal Pinned.
+_PIPELINE_TAG: str = "v6_dividend_gates"
+
+# The code that decides the table. Its content is part of the version: v6's change
+# was merged without its tag (25 Dec 2026), and the site served the old table.
+_RANKING_CODE = ("pipeline.py", "momentum.py", "calendar_momentum.py", "filters.py")
 
 # A ranking artifact must contain every current-universe symbol. The previous
 # 90% floor allowed a 749/750 session to be treated as complete, after which
@@ -74,6 +80,8 @@ def _settings_digest() -> str:
         ANCHOR_STALENESS_LIMIT,
         RANKING_COVERAGE_FLOOR,
         list(RANK_HISTORY_MONTHS),
+        *(hashlib.md5((Path(__file__).parent / f).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+          for f in _RANKING_CODE),
     ]
     payload = "|".join(str(x) for x in parts)
     return hashlib.md5(payload.encode()).hexdigest()[:8]
