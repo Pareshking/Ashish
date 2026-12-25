@@ -353,13 +353,17 @@ def rebalance_rows(rows: pd.Series, first: pd.Period, end: pd.Period, months: tu
 _S: dict[int, Signals] = {}
 
 
-def _one(name: str, offset: int, out: str) -> str:
+def make(offset: int) -> Signals:
+    return Signals(R._INP, R._french(), offset)
+
+
+def _one(name: str, spec: tuple, offset: int, out: str, make_signals, first: pd.Period | None) -> str:
     inp = R._INP
     if offset not in _S:
-        _S[offset] = Signals(inp, R._french(), offset)
+        _S[offset] = make_signals(offset)
     s = _S[offset]
-    _text, months, tranches = STRATEGIES[name]
-    reb = rebalance_rows(s.rows, inp["m0"], inp["end_month"], months)
+    _text, months, tranches = spec
+    reb = rebalance_rows(s.rows, first or inp["m0"], inp["end_month"], months)
     end = int(s.idx.get_loc(inp["end_date"]))
     seen: dict[int, np.ndarray] = {}
 
@@ -381,14 +385,14 @@ def _one(name: str, offset: int, out: str) -> str:
     return f"{name}_o{offset}"
 
 
-def cmd_run(args) -> None:
-    out = Path(args.out)
+def run_all(strategies: dict, out: Path, workers: int, make_signals, first: pd.Period | None = None,
+            init=R._init_worker, initargs: tuple = (None,)) -> None:
     (out / "runs").mkdir(parents=True, exist_ok=True)
     # by offset, so that each worker keeps one offset's tables
-    todo = [(n, o) for o in R.OFFSETS for n in STRATEGIES
+    todo = [(n, o) for o in R.OFFSETS for n in strategies
             if not (out / "runs" / f"{R.run_label(n, o, R.COSTS[-1])}.rebalances.csv").exists()]
-    with ProcessPoolExecutor(args.workers, initializer=R._init_worker, initargs=(None,)) as pool:
-        futs = {pool.submit(_one, n, o, str(out)): (n, o) for n, o in todo}
+    with ProcessPoolExecutor(workers, initializer=init, initargs=initargs) as pool:
+        futs = {pool.submit(_one, n, strategies[n], o, str(out), make_signals, first): (n, o) for n, o in todo}
         for f, k in futs.items():
             try:
                 print(f.result(), flush=True)
@@ -396,13 +400,21 @@ def cmd_run(args) -> None:
                 print(k, "FAILED:", type(exc).__name__, exc, flush=True)
 
 
+def cmd_run(args) -> None:
+    run_all(STRATEGIES, Path(args.out), args.workers, make)
+
+
 # ── checks ───────────────────────────────────────────────────────────────────
 
 def cmd_check(args) -> None:
+    against_etfs(Path(args.out), (("LV", "SPLV"), ("JTV", "MTUM")))
+
+
+def against_etfs(out: Path, pairs: tuple[tuple[str, str], ...]) -> None:
     import yfinance as yf
 
-    out, res = Path(args.out), {}
-    for name, etf in (("LV", "SPLV"), ("JTV", "MTUM")):
+    res = {}
+    for name, etf in pairs:
         r = pd.read_parquet(out / "runs" / f"{R.run_label(name, 0, 10.0)}.parquet")["net"]
         px = yf.download(etf, start="2011-01-01", auto_adjust=True, progress=False)["Close"]
         px = (px.iloc[:, 0] if isinstance(px, pd.DataFrame) else px).dropna()
@@ -454,26 +466,38 @@ def _judge(g10: dict, g20: dict) -> tuple[str, list[str]]:
 
 
 def cmd_report(args) -> None:
+    report(Path(args.out), Path(args.runs), STRATEGIES, prior=68)
+
+
+def report(out: Path, eng: Path, strategies: dict, prior: int, start: pd.Period | None = None,
+           shown: tuple[str, ...] = ()) -> None:
+    """Both parts. ``prior``: books tried in earlier stages (for the deflated Sharpe);
+    ``start``: the first signal's month when it is not the engine's own; ``shown``: runs
+    beside them that are not among those tried."""
     from scripts.research_prereg_stage2 import deflated_sharpe
     from src.loaders import benchmark_store
 
-    out, eng = Path(args.out), Path(args.runs)
     s2 = json.loads((eng / "meta.json").read_text())["section2"]
     d0, end = pd.Timestamp(s2["common_first_fill_d0"]), pd.Timestamp(s2["end_date"])
+    if start is not None:                       # the session of the offset-0 fill
+        s = pd.read_csv(out / "runs" / f"{R.run_label(next(iter(strategies)), 0, 10.0)}.rebalances.csv")["signal"]
+        first = pd.read_parquet(out / "runs" / f"{R.run_label(next(iter(strategies)), 0, 10.0)}.parquet").index[0]
+        assert pd.Period(s.iloc[0], "M") == start
+        d0 = first - pd.Timedelta(days=1)
     rf_d = R.load_french()["ff3_d"]["RF"]
     spy = pd.to_numeric(benchmark_store.history("max", "SPY_TR"), errors="coerce").dropna().pct_change(fill_method=None)
-    ours, refs = list(STRATEGIES), ["L", "base", "F2"]
-    names = ours + refs
+    ours, refs = list(strategies), ["L", "base", "F2"]
+    names = [*ours, *shown, *refs]
     X = {}
     for c in R.COSTS:
-        cols = {(n, o): pd.read_parquet((out if n in STRATEGIES else eng) / "runs" / f"{R.run_label(n, o, c)}.parquet")["net"]
+        cols = {(n, o): pd.read_parquet((eng if n in refs else out) / "runs" / f"{R.run_label(n, o, c)}.parquet")["net"]
                 for n in names for o in R.OFFSETS}
         cols[("SPY", 0)] = spy
         x = pd.concat(cols, axis=1, sort=True)
         X[c] = x[(x.index > d0) & (x.index <= end)]
         assert not X[c].isna().any().any(), X[c].isna().sum()[lambda v: v > 0]
     turn = {}
-    for n in ours:
+    for n in [*ours, *shown]:
         g = [pd.read_csv(out / "runs" / f"{R.run_label(n, o, 10.0)}.rebalances.csv") for o in R.OFFSETS]
         years = len(X[10.0]) / YEAR
         turn[n] = {"turnover": float(np.mean([x["turnover"].iloc[1:].sum() / years for x in g])),
@@ -482,6 +506,7 @@ def cmd_report(args) -> None:
                    "invested": float(np.mean([x["invested"].mean() for x in g]))}
     for n in refs:
         g = [pd.read_parquet(eng / "runs" / f"{R.run_label(n, o, 10.0)}.monthly.parquet") for o in R.OFFSETS]
+        g = [x[pd.to_datetime(x["Period End"]) > d0] for x in g]
         turn[n] = {"turnover": float(np.mean([x["Turnover %"].iloc[1:].sum() / 100 / (len(X[10.0]) / YEAR) for x in g])),
                    "names": 20.0}
 
@@ -520,7 +545,7 @@ def cmd_report(args) -> None:
                          "by_offset": [float(met["cagr"][col[(n, o)]] - met["cagr"][col[(vs, o) if vs != "SPY" else ("SPY", 0)]])
                                        for o in R.OFFSETS]}
                     gaps[f"{n}|{vs}"] = g
-                    if n in STRATEGIES:
+                    if n in strategies:
                         star.append(b - g["cagr"])
                 best = max(ours, key=lambda n, vs=vs: gaps[f"{n}|{vs}"]["cagr"])
                 rc[vs] = {"best": best, "gap": gaps[f"{best}|{vs}"]["cagr"],
@@ -570,9 +595,9 @@ def cmd_report(args) -> None:
     z = (ex - ex.mean(axis=0)) / ex.std(axis=0)
     sharpes = [tab[k]["in_sharpe"] for k in combos]
     dsr = deflated_sharpe(tab[chosen]["in_sharpe"], sharpes, int(ins.sum()), float((z ** 3).mean()), float((z ** 4).mean()))
-    # The variance is that of the 153 here; the number tried counts the earlier stages too.
+    # The variance is that of the books here; the number tried counts the earlier stages too.
     from statistics import NormalDist
-    q, nn = NormalDist().inv_cdf, len(combos) + 48 + 20
+    q, nn = NormalDist().inv_cdf, len(combos) + prior
     sr0 = math.sqrt(dsr["var_sr_daily"]) * ((1 - 0.5772156649) * q(1 - 1 / nn) + 0.5772156649 * q(1 - 1 / (nn * math.e)))
     sr = dsr["sr_daily"]
     dsr.update(N=nn, sr0_daily=sr0, sr0_annual=sr0 * math.sqrt(YEAR), dsr=float(NormalDist().cdf(

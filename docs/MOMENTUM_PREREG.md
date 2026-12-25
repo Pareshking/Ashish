@@ -1986,3 +1986,87 @@ past (DATA_CORRECTNESS.md, B71). All 128 runs and L, base and F2 were rerun on t
 F2 16.95% (16.94%), JTV 15.54% (15.60%), L 13.02% (13.01%); no other row moves by more than 0.08 points. No verdict
 against L changes; the choice of part B is the same and fails the same way (+0.81 points, 62% of draws). Reality
 check: 0.33 against L, 0.37 against the S&P 500. The tables above are the first run's.
+
+## Stage 11: published value, quality and earnings strategies (written 25 Dec 2026, before any run)
+
+Owner, 25 Dec 2026: "Find a data source for earnings and valuation, then test those". Stage 10 left these out because
+the store held prices only. Scripts: `scripts/sync_fundamentals.py` (data), `scripts/fundamental_panel.py` (what was
+known when), `scripts/research_fundamental.py` (strategies). Only coverage and market values have been looked at so
+far; no return of any of these strategies has been computed.
+
+### The source
+
+The SEC's XBRL API (data.sec.gov): the figures US companies file, public domain, free, each with its filing date.
+`data/member_ciks.csv` ties 822 stored symbols to 836 filers.
+
+- **No look-ahead.** At a signal, a company's row holds only what was filed before that day; later restatements
+  are not seen. Results are announced days before the filing, so the test learns them late, never early.
+- **Flows** are the last twelve months: the year, or four quarters, or last year plus this year to date less the same
+  part of last year. A figure for a period older than 200 days counts as missing.
+- **Market value** is close x diluted shares, splits undone. Where that falls below 85% of the public float in the
+  company's annual reports (outsiders' shares, in dollars, which cannot exceed the whole), it is rebuilt from the float
+  carried by price. This is needed for share classes, for counts filed in thousands, and for companies that have left
+  the market, whose stored closes include their dividends. The float figure used may have been filed later than the
+  signal; it repairs the scale of a price, and says nothing about returns to come.
+- **Checked before any run.** Of the members, 98% have market value and earnings from February 2012 (99% later), 86% an
+  earnings surprise (95% from 2014), 96% operating income. Gross profit covers 66% of non-financial members in 2012 and 73% now, so GP and GV
+  rank those only. Market value against Nasdaq's of 24 Dec 2026: median 1.01, 90% of 483 members within 5%. Against
+  the public float in 7,900 company-years: a steady median of 1.01-1.03 every year, as a float of nearly all shares should
+  give; 51 values rebuilt in August 2011, 7-10 a year now. Without the rebuild, 28% of the companies that later left the
+  market were valued too low in 2011: a test that skipped this check would have seen them as expensive or tiny.
+- **Not checked:** single figures against the filings themselves (www.sec.gov refuses automated reading), beyond seven
+  well-known companies' annual figures, which agree with memory. Buybacks and share issues with no tag count as nil.
+
+### The strategies
+
+Common to all: as stage 10 (point-in-time S&P 500, four start offsets, fills at the next close, 10 and 20 bps, long-only,
+no leverage), except the start: first signal February 2012, because an earnings surprise needs three years of quarters
+and small filers began in 2011. "Held a year" means twelve tranches, one renewed each month, so that no result hangs
+on the month chosen. "Size" is now market value, capped at 15% a name; two share classes split one company's value. A
+company without the figures a rule needs is skipped. Where a paper drops financial companies, or the measure means
+nothing for them, so do we; sector labels are today's. All rules are from memory unless marked [read] (search
+summaries, 25 Dec 2026); what is ours is said.
+
+| | Strategy | Rule as run |
+|---|---|---|
+| EY | Basu 1977, low P/E | net income / market value; top fifth; equal weight; a year |
+| BM | Fama & French 1993, value | common equity / market value (today's price, not December's); top 30%; size weights; a year |
+| AM | Carlisle, *The Acquirer's Multiple* | operating income / enterprise value; 30 best; no financials or utilities; equal weight; a year |
+| MF | Greenblatt, *The Little Book That Beats the Market* [read] | rank of operating income / enterprise value + rank of operating income / (net working capital + plant); 30 best; no financials or utilities; equal weight; a year |
+| TV | O'Shaughnessy, *What Works on Wall Street*, Trending Value [read] | mean rank on book, earnings, sales, cash flow to price, EBITDA / enterprise value and shareholder yield (a missing one counts as the middle; at least four); cheapest tenth; its 25 best six-month returns; equal weight; a year |
+| VM | Asness, Moskowitz & Pedersen 2013 | rank of book-to-market + rank of 12-1 momentum; top third; size weights; monthly. Their weights follow the rank; ours follow size |
+| PY | Boudoukh et al. 2007, net payout yield | (dividends + buybacks - shares issued) / market value; top fifth; equal weight; a year. Dividends above 10% of the price are left out as one-offs |
+| CP | Blitz & van Vliet 2018, the Conservative Formula [read] | stage 10's CF with its missing leg: calmer half, then the 50 best by rank of 12-1 return + rank of net payout yield; quarterly |
+| GP | Novy-Marx 2013, gross profitability [read] | gross profit / assets; top 30%; no financials; size weights; a year |
+| GV | the same paper, profitability and value | rank of gross profitability + rank of book-to-market; top 30%; no financials; size weights; a year |
+| FS | Piotroski 2000 [read] | the cheapest fifth by book-to-market, F-score 8 or 9; if fewer than ten, the ten best scores; no financials; equal weight; a year. A point whose figures are missing is not given |
+| AG | Cooper, Gulen & Schill 2008 | lowest growth of assets; a tenth; no financials; equal weight; a year |
+| AC | Sloan 1996, accruals | lowest (net income - operating cash flow) / average assets; a tenth; no financials; equal weight; a year |
+| SU | Bernard & Thomas 1989, earnings surprise [read: NBER w20984] | quarter's net income less the same quarter a year before / the spread of the last eight such changes (at least four); top tenth; equal weight; six months. They used analysts or a trend per share; we have total net income |
+| SM | Chan, Jegadeesh & Lakonishok 1996 | rank of the surprise + rank of six-month return; top tenth; equal weight; six months |
+| QX | S&P 500 Quality index | mean z-score of return on equity, low balance-sheet accruals, low debt / equity; 100 best; size x score; 5% cap; May and November signals. No buffer, no sector cap |
+| EX | S&P 500 Enhanced Value index | the same with book, earnings and sales to price |
+
+**Not run:** estimates and revisions (no free dated source), Shiller's CAPE and other market timing (not stock selection),
+industry-relative versions, and any mix with the live score. The last waits for a signal that works alone.
+
+### Checks before the results are read
+
+1. All members at market value (ALL) against SPY: monthly correlation at least 0.99, or the market values are wrong
+   and nothing is reported.
+2. QX against SPHQ (on this index since March 2016) and EX against SPVU (since October 2015): 0.95 from then on, or the row is
+   not called the index's.
+3. Changing every price and every filing after the signal leaves the targets unchanged (test).
+
+### Judging
+
+Part A, part B, bootstrap, verdict words and the 20 bps run exactly as stage 10, against the same live rules L and the
+S&P 500 with dividends, on March 2012 to November 2026 and on 2020 onward. Part B: the 17 and L, alone and in
+halves, 18 + 153 = 171 books, chosen on 2012-2019 and judged once from 2020. The reality check covers the 17; the
+deflated Sharpe counts 171 + the 221 books of earlier stages.
+
+**Expected, written now:** value (EY, BM, AM, EX, VM) behind the S&P 500, as value was for most of 2012-2020; GP and QX near
+it or ahead, because they lean to large profitable technology companies; SU and SM a little ahead of equal weight and
+behind the S&P 500; no reality check under 0.10. The most likely false positive is a size-weighted quality book: it
+would win by holding the largest companies, not by its rule. ALL is shown beside them for that reason.
+Nothing goes live from this stage, and no strategy or rule is added after a result is seen.
