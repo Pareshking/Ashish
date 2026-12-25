@@ -129,7 +129,8 @@ holding back to 1/{top_n}, selling some of a winner and topping up a laggard. Fr
 twice a year, at the March and September rebalances. In between, a holding that stays is left as the
 market moved it unless it is above 15%, when it is cut to 15%, and each new buy is 5% of the account
 as it stood at the last reset, paid from cash; when cash is short the new names get fewer shares, and
-no holding is sold to pay for them. No sector is above 40% after a rebalance. The rule was chosen
+no holding is sold to pay for them. From the 31 Dec 2026 rebalance a new name that would get under 1% of
+the account, for want of cash or of room in its sector, is not bought. No sector is above 40% after a rebalance. The rule was chosen
 on the original Indian version of this strategy (Nifty 500, 2010&ndash;26). Tested here on the S&amp;P 500 as it stood
 (March 2011 to October 2026, before tax), both rules returned 13.5% a year. Months before the change keep the old rule.</p>
 <p><b>Inverse volatility</b> can be tried in the Backtest: each holding's weight is proportional to

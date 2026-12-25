@@ -119,7 +119,8 @@ def unranked(symbol: str, prices: pd.DataFrame | None, membership: dict | None =
     left = left_index_on(membership, symbol)
     off = members is not None and symbol not in members and left is not None
     if behind and not off:
-        return UNKNOWN, f"no price since {_d(last)}: sold at the check if it is still missing then"
+        return UNKNOWN, (f"no price since {_d(last)}: judged on that close at the check; "
+                         f"sold if missing for more than {GAP_SESSIONS} sessions by then")
     if in_ranking:
         return None
     if members is None:

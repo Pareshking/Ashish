@@ -304,7 +304,9 @@ def render_actions_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
                               sector_cap=float(cfg["sector_cap"]),
                               standing=standing_weights(book, adj_close) if lwr else None,
                               hold_cap=cfg.get("hold_cap") if lwr else None,
-                              buy_weight=buy_w, assessed=a)
+                              buy_weight=buy_w, assessed=a,
+                              min_buy=float(cfg["min_buy"]) if _hold_cap_on(
+                                  cfg.get("min_buy"), cfg.get("min_buy_from"), check) else 0.0)
         n_watch = int(a[a["Symbol"].isin(plan.holds)]["status"].eq(WATCH).sum())
         kit.readings([
             kit.Reading("Sell", f"{len(plan.sells)}", "break a rule at today's close",

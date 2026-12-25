@@ -177,6 +177,8 @@ def record_run_uncached(adj_close: pd.DataFrame, benchmark_close: pd.Series | No
         buffer_n=cfg["buffer_n"],
         members_only_scoring_from=cfg.get("members_only_scoring_from"),
         ema_warmup_from=cfg.get("ema_warmup_from"), pinned_from=cfg.get("pinned_from"),
+        gap_hold_from=cfg.get("gap_hold_from"), min_buy=cfg.get("min_buy"),
+        min_buy_from=cfg.get("min_buy_from"),
         hold_cap=cfg.get("hold_cap"),
         hold_cap_from=cfg.get("hold_cap_from"),
         buy_size=cfg.get("buy_size"),

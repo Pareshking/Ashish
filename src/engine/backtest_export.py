@@ -250,7 +250,8 @@ def rules_table(spec: RunSpec, trades: pd.DataFrame) -> pd.DataFrame:
     add("Exit rules", "Reason: Below the liquidity floor", "20-day average traded value under the floor on T"
         if spec.liquidity_floor_cr else "Not applicable: no floor in this run")
     add("Exit rules", "Reason: No price", "The stock stopped trading (bought out or delisted)",
-        "Held at its last price, as cash, until the next rebalance; the row names the last price's date")
+        "Held at its last price, as cash, until the next rebalance; the row names the last price's date. "
+        "From the 31 Dec 2026 signal a gap of 5 sessions or fewer is not a sale: the last close is used")
     add("Exit rules", "Reason: Rebalance Exit", "Any other change to the book",
         "Used only when none of the reasons above explains the sale")
 
@@ -262,6 +263,9 @@ def rules_table(spec: RunSpec, trades: pd.DataFrame) -> pd.DataFrame:
         since = f"From the {_date(s['hold_cap_from'])} signal: " if s.get("hold_cap_from") else ""
         buys = (f"each new buy is {_pct(s['buy_size'], 1)} of the account at the last reset, paid from cash"
                 if s.get("buy_size") is not None else "new buys share the money freed")
+        if s.get("min_buy"):
+            start = f" from the {_date(s['min_buy_from'])} signal" if s.get("min_buy_from") else ""
+            buys += f"; a buy that would get under {_pct(s['min_buy'])} is not made{start}"
         when = ("every holding goes back to its target weight at the "
                 + " and ".join(f"{pd.Timestamp(2000, m, 1):%B}" for m in resets) + " signals"
                 if resets else "holdings are never reset to target")

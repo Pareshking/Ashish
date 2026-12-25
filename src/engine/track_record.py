@@ -99,6 +99,13 @@ TRACK_RECORD_CONFIG: dict[str, Any] = {
     "buy_size": 0.05,
     "weight_reset_months": [3, 9],
     "hold_cap_from": "2026-11-30",
+    # From the 31 Dec 2026 signal (owner, 25 Dec 2026; docs/MOMENTUM_PREREG.md stage 9):
+    # a buy that cash or its sector's room would leave under 1% of the account is not
+    # made; a holding with a gap of 5 sessions or fewer in its prices is judged on its
+    # last close, not sold.
+    "min_buy": 0.01,
+    "min_buy_from": "2026-12-31",
+    "gap_hold_from": "2026-12-31",
     # Position and industry caps (owner, 2026-10-02), HARD: no stock above 5%
     # and no GICS sector above 40% of the book at any rebalance. Enforced at
     # selection (at most 8 of 20 names per industry; the rest go to the
@@ -121,19 +128,6 @@ TRACK_RECORD_CONFIG: dict[str, Any] = {
     # closes with dividends reinvested from its actions (src/loaders/price_store.py).
     "prices": "yahoo_split_adjusted_dividends_from_actions",
 }
-
-
-# The Recommendation, recorded forward beside the live system and never traded
-# (owner, 12 Oct 2026, TODO 6 and 9; docs/REGIME_SETTINGS_2026-10-12.md): the
-# live record's setup with 30 holdings, keep while in the top 90 and a 200-day
-# EMA. On Paresh's Nifty 750; not carried into the US record (not shown on this site).
-# Reviewed after 12 months: turnover about half the live record's, max drawdown
-# no worse, return not clearly behind. The live record is not changed by it.
-SHADOW_CONFIG: dict[str, Any] = {**TRACK_RECORD_CONFIG, "top_n": 30, "buffer_n": 90,
-                                 "ema_period": 200}
-SHADOW_INCEPTION = pd.Period("2026-11", freq="M")
-SHADOW_LEDGER_PATH = LEDGER_PATH.with_name("track_record_shadow.json")
-SHADOW_NAME = "Recommendation (shadow)"
 
 
 # ── Ledger I/O ───────────────────────────────────────────────────────────────
@@ -218,9 +212,11 @@ def config_fingerprint(**params: Any) -> str:
 
 # Rules that start on a signal date. A month governed by an earlier signal was
 # not struck under them, so they are left out of that month's fingerprint.
-FORWARD_DATED_KEYS = ("members_only_scoring_from", "hold_cap_from", "ema_warmup_from", "pinned_from")
+FORWARD_DATED_KEYS = ("members_only_scoring_from", "hold_cap_from", "ema_warmup_from", "pinned_from",
+                       "min_buy_from", "gap_hold_from")
 # Settings that exist only with a forward-dated rule: left out with it.
-FORWARD_DATED_COMPANIONS = {"hold_cap_from": ("hold_cap", "buy_size", "weight_reset_months")}
+FORWARD_DATED_COMPANIONS = {"hold_cap_from": ("hold_cap", "buy_size", "weight_reset_months"),
+                            "min_buy_from": ("min_buy",)}
 
 
 def config_for_month(cfg: dict[str, Any], period) -> dict[str, Any]:

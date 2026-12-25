@@ -37,6 +37,8 @@ def portfolio_months(close: pd.DataFrame, bench: pd.Series, index_key: str = "ni
         history_start=START.start_time, _actions=[],
         members_only_scoring_from=cfg.get("members_only_scoring_from"),
         ema_warmup_from=cfg.get("ema_warmup_from"), pinned_from=cfg.get("pinned_from"),
+        gap_hold_from=cfg.get("gap_hold_from"), min_buy=cfg.get("min_buy"),
+        min_buy_from=cfg.get("min_buy_from"),
         hold_cap=cfg.get("hold_cap"), hold_cap_from=cfg.get("hold_cap_from"),
         buy_size=cfg.get("buy_size"),
         weight_reset_months=tuple(cfg.get("weight_reset_months") or ()) or None)

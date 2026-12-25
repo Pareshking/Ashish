@@ -640,13 +640,15 @@ def _let_winners_run(target: pd.Series, standing: pd.Series, prev_holdings,
 
 def _fixed_buys(target: pd.Series, standing: pd.Series, prev_holdings, hold_cap: float,
                 buy_w: float, sector_map: dict[str, str] | None = None,
-                sector_cap: float | None = None) -> pd.Series:
+                sector_cap: float | None = None, min_buy: float = 0.0) -> pd.Series:
     """The live rule between resets (owner, 8 Nov 2026): kept names keep their drifted
     weight, trimmed only above `hold_cap`; each new buy gets `buy_w` (a fixed
     amount as a share of today's book) from cash; short of cash, the buys share
     it equally; cash left over stays cash; no kept name is sold to fund a buy.
     The industry cap stays hard (kept names scaled down to it; a buy only gets
-    the room its industry has)."""
+    the room its industry has). A buy that would get less than `min_buy` is not
+    made: it is left out of the result, the lowest-ranked first (`target` lists the
+    buys best first), and its money stays cash."""
     names = list(target.index)
     if not names:
         return target
@@ -663,7 +665,8 @@ def _fixed_buys(target: pd.Series, standing: pd.Series, prev_holdings, hold_cap:
             for g, tot in by[by > sector_cap].items():
                 w[ind.index[ind == g]] *= sector_cap / tot
     free = max(1.0 - float(w.sum()), 0.0)
-    if buys:
+    while buys:
+        w[buys] = 0.0
         each = min(float(buy_w), free / len(buys), hold_cap)
         for s in buys:
             give = each
@@ -671,6 +674,11 @@ def _fixed_buys(target: pd.Series, standing: pd.Series, prev_holdings, hold_cap:
                 room = sector_cap - float(w[ind == ind[s]].sum())
                 give = max(min(give, room), 0.0)
             w[s] = give
+        short = [s for s in buys if w[s] < min_buy - 1e-12]
+        if not short:
+            break
+        buys.remove(short[-1])
+        w, ind = w.drop(short[-1]), ind.drop(short[-1])
     out = w.astype(float)
     out.attrs = dict(target.attrs)
     out.attrs["cash"] = max(1.0 - float(out.sum()), 0.0)
@@ -1047,6 +1055,21 @@ EMA_MIN_PRINTS = 30
 EMA_WARMUP_FROM = "2026-11-30"
 # PINNED_FROM (src/engine/filters.py): from the 31 Dec 2026 signal a stock whose price
 # an agreed cash takeover holds in place is neither bought nor kept.
+# From the same signal a holding with a short gap in its prices is judged on its last
+# close instead of being sold (docs/MOMENTUM_PREREG.md stage 9, Rule G).
+GAP_HOLD_FROM = "2026-12-31"
+
+
+def _with_gaps_filled(row: pd.Series, prices: pd.DataFrame, idx: int, held) -> pd.Series:
+    """The signal row, with each held stock's last close where its price is missing
+    for ANCHOR_STALENESS_LIMIT sessions or fewer and it is not known to have closed."""
+    row = row.copy()
+    for s in held:
+        if s in row.index and pd.isna(row[s]) and price_ended(prices, s, idx) is None:
+            seen = prices[s].iloc[: idx + 1].dropna()
+            if len(seen):
+                row[s] = seen.iloc[-1]
+    return row
 
 
 def _warmup_cutoff_rows(prices: pd.DataFrame, min_prints: int) -> np.ndarray:
@@ -1111,10 +1134,13 @@ def run_backtest(
     members_only_scoring_from: str | None = MEMBERS_ONLY_SCORING_FROM,
     ema_warmup_from: str | None = EMA_WARMUP_FROM,
     pinned_from: str | None = PINNED_FROM,
+    gap_hold_from: str | None = GAP_HOLD_FROM,
     hold_cap: float | None = None,
     hold_cap_from: str | None = None,
     buy_size: float | None = None,
     weight_reset_months: tuple[int, ...] | None = None,
+    min_buy: float | None = None,
+    min_buy_from: str | None = None,
     research_label: str | None = None,
     _research_gate: pd.DataFrame | pd.Series | None = None,
     research_gate_on: str = "buy",
@@ -1156,6 +1182,10 @@ def run_backtest(
     weight, and the buy amount becomes ``buy_size`` of the account then;
     between resets the ``buy_size`` rule applies. None keeps the yearly
     31 March base of ``buy_size`` alone (research only).
+    ``min_buy``: with ``buy_size``, a buy that would get less than this share of
+    the account is not made (stage 9, Rule M), from the ``min_buy_from`` signal
+    (None: throughout). ``gap_hold_from``: the first signal at which a holding with
+    a short gap in its prices is judged on its last close (Rule G; None: never).
 
     Research filters (owner, 10 Nov 2026; src/engine/filters.py,
     docs/RESEARCH_FILTERS.md). All off by default, and off they leave every
@@ -1334,6 +1364,27 @@ def run_backtest(
             return None
         return pinned_by_deal(prices.iloc[max(0, idx - PINNED_WINDOW): idx + 1]).iloc[-1]
 
+    _gap_from = pd.Timestamp(gap_hold_from).normalize() if gap_hold_from else None
+
+    def _signal_row(idx: int, held) -> pd.Series:
+        """The closes a signal is judged on (Rule G from its date)."""
+        row = prices.iloc[idx]
+        if _gap_from is None or pd.Timestamp(prices.index[idx]).normalize() < _gap_from:
+            return row
+        return _with_gaps_filled(row, prices, idx, held)
+
+    def _score_frame(idx: int, row: pd.Series) -> pd.DataFrame:
+        """``prices``, with the filled closes at row ``idx`` when there are any: the
+        score needs a price at the signal too."""
+        if row.equals(prices.iloc[idx]):
+            return prices
+        out = prices.copy()
+        out.iloc[idx] = row
+        return out
+
+    def _min_buy_at(idx: int) -> float:
+        return float(min_buy or 0.0) if _hold_cap_on(min_buy, min_buy_from, prices.index[idx]) else 0.0
+
     # The all-time-high rule only where the high on file can be trusted (owner,
     # 9 Oct 2026). The file starts on a fixed date (History: 1 Jan 2008), so a
     # stock already trading then has its real peak possibly before it: 44% of
@@ -1466,7 +1517,7 @@ def run_backtest(
         if exit_idx <= fwd_start:
             continue
 
-        _p = prices.iloc[start_idx]
+        _p = _signal_row(start_idx, prev_holdings)
         _ema = _ema_at(start_idx, ema)
         _hi = _high_at(start_idx)
 
@@ -1521,7 +1572,7 @@ def run_backtest(
         # backtesting a ranking the screener never shows answers a question
         # nobody asked, and each branch was its own untested scoring path.
         composite_score = _signal_scores(
-            prices, log_ret, start_idx, WINDOWS, norm_w if norm_w else [0.2] * 5,
+            _score_frame(start_idx, _p), log_ret, start_idx, WINDOWS, norm_w if norm_w else [0.2] * 5,
             anchor=prices_anchor, metric=score_method, members=idx_mask,
             on=dates[start_idx], members_from=members_only_scoring_from,
         )
@@ -1583,7 +1634,9 @@ def run_backtest(
         if _hold_cap_on(hold_cap, hold_cap_from, dates[start_idx]):
             if buy_size is not None and not reset_now:
                 wts = _fixed_buys(wts, standing_weights, prev_holdings, hold_cap,
-                                  buy_size * base_acct / acct, sec_map or None, sector_cap)
+                                  buy_size * base_acct / acct, sec_map or None, sector_cap,
+                                  _min_buy_at(start_idx))
+                holdings = [s for s in holdings if s in wts.index]   # a buy too small is not made
             elif buy_size is not None:
                 pass                     # a scheduled reset: every holding back to its target
             else:
@@ -1937,7 +1990,7 @@ def run_backtest(
     positions = dict(open_positions)
 
     if rebal_idx is not None:
-        _pp = prices.iloc[rebal_idx]
+        _pp = _signal_row(rebal_idx, prev_holdings)
         _pema = _ema_at(rebal_idx, ema)
         _phi = _high_at(rebal_idx)
         p_above_ema = _pp > _pema
@@ -1969,7 +2022,7 @@ def run_backtest(
             p_valid &= p_liq
 
         p_score = _signal_scores(
-            prices, log_ret, rebal_idx, WINDOWS, norm_w if norm_w else [0.2] * 5,
+            _score_frame(rebal_idx, _pp), log_ret, rebal_idx, WINDOWS, norm_w if norm_w else [0.2] * 5,
             anchor=prices_anchor, metric=score_method, members=p_idx_mask,
             on=prices.index[rebal_idx], members_from=members_only_scoring_from,
         )
@@ -2013,7 +2066,9 @@ def run_backtest(
                     reset_p = bool(weight_reset_months) and rebal_signal_dt.month in weight_reset_months
                     if not reset_p:
                         new_wts = _fixed_buys(new_wts, standing_p, prev_holdings, hold_cap,
-                                              buy_size * base_acct / acct_p, sec_map or None, sector_cap)
+                                              buy_size * base_acct / acct_p, sec_map or None, sector_cap,
+                                              _min_buy_at(rebal_idx))
+                        new_holdings = [s for s in new_holdings if s in new_wts.index]
                 else:
                     new_wts = _let_winners_run(new_wts, standing_p, prev_holdings, hold_cap,
                                                sec_map or None, sector_cap)
@@ -2335,5 +2390,6 @@ def run_backtest(
         # The weighting rule this run used and the most it left in cash, for the
         # export's rules file.
         "weighting": {"cash_max": cash_max, "hold_cap": hold_cap, "hold_cap_from": hold_cap_from,
-                      "buy_size": buy_size, "weight_reset_months": tuple(weight_reset_months or ())},
+                      "buy_size": buy_size, "weight_reset_months": tuple(weight_reset_months or ()),
+                      "min_buy": min_buy if buy_size is not None else None, "min_buy_from": min_buy_from},
     }

@@ -126,7 +126,7 @@ def test_each_case_is_told_apart(cashed):
     assert a.loc["CASHED", "why"] == "bought out for $15.00 a share in cash on 2 Dec; held as cash since"
     assert a.loc["LEFT", "why"] == "no longer in the S&P 500 (off our list since 21 Dec)"
     assert a.loc["GONE", "why"].startswith("no price since 10 Dec: bought out, delisted, or missing from our data")
-    assert a.loc["GAP", "why"].startswith("no price since 22 Dec: sold at the check")
+    assert a.loc["GAP", "why"].startswith("no price since 22 Dec: judged on that close at the check")
     assert a.loc["NEW", "why"] == "too little price history to rank (30 sessions)"
     assert a.loc["NEVER", "why"] == "not in the S&P 500, so the strategy does not rank it"
 
