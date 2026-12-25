@@ -5,8 +5,10 @@ held: for every name in a month's book, its rank and its entry gates (above the
 50-day EMA, within 20% of its 52-week high, in the index) on the signal date that
 opened the month, and again on the date that closed it, with what the next
 rebalance then did with it. The scores are the backtester's own
-(`_composite_z_score`) read at the same dates from the same prices, so a rank here
-is the rank the book was struck on. Nothing is scored on a later date than it is
+(`_composite_z_score`) read at the same dates from the same prices, among that
+day's index members, as the Screener ranks. From the 30 Nov 2026 signal that is
+the rank the book was struck on; earlier books were struck on scores that also
+counted stocks outside the index, so their ranks can differ by a place. Nothing is scored on a later date than it is
 labelled with.
 
 A month starts at its signal date (the last session of the month before, filled at
@@ -67,7 +69,7 @@ def snapshots(prices: pd.DataFrame, dates: Sequence[pd.Timestamp], *, membership
         in_idx = idx_mask if idx_mask is not None else pd.Series(True, index=prices.columns)
         qualifies = above & near & (p > 0) & in_idx
         # Scored among that day's index members only, as the Screener scores
-        # its 750 (owner, 7 Nov 2026: "any rank used must be originated from
+        # its list (owner, 7 Nov 2026: "any rank used must be originated from
         # screener"). Scoring the whole frame -- which carries the stocks that
         # have since left the index -- moved every z-score a little and swapped
         # neighbours: ACUTAAS ranked 44th of the qualified here and 45th on the

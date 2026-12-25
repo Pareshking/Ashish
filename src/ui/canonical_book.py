@@ -60,4 +60,7 @@ def current_book(
         )
 
     book["Symbol"] = book["Symbol"].astype(str)
+    # The last price's date for a held stock that has stopped trading, else NaT.
+    ended = (result.get("live_meta") or {}).get("price_ended") or {}
+    book["Price Ended"] = pd.to_datetime(book["Symbol"].map(ended))
     return book.sort_values("Symbol").reset_index(drop=True), result

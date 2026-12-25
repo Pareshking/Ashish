@@ -12,6 +12,13 @@ The strategy sells a holding at a rebalance when any of three rules breaks
 This module reads today's ranking table and says, for each holding, how much
 room is left on each rule. It changes nothing and predicts nothing: a rule
 broken today sells only if it is still broken at the next rebalance.
+
+A holding the ranking does not list is one of four different things, and
+`unranked` says which from the data: bought out or delisted (LEAVING: already
+cash), off the index but trading (SELL: the engine sells it at the next
+rebalance), a gap in its prices or too short a history, or a stock this site
+does not cover (both UNKNOWN, "Not judged"). Lumped together as "Not ranked",
+they left the Actions counts one short of the book (AES, Dec 2026).
 """
 from __future__ import annotations
 
@@ -20,17 +27,26 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+from src.engine.calendar_momentum import ANCHOR_STALENESS_LIMIT
+from src.engine.membership import members_on
+from src.loaders import delistings
+
 # A holding is flagged "watch" inside these margins.
 WATCH_RANK_PLACES = 9      # within 9 places of the buffer
 WATCH_EMA_CUSHION = 0.03   # price within 3% of its 50-day EMA
 WATCH_HIGH_CUSHION = 0.05  # price within 5% of the -20% line
 
-SELL, WATCH, CLEAR, UNKNOWN = "sell", "watch", "clear", "unknown"
+# With no close for more than this many sessions a stock has stopped trading;
+# fewer is a gap in the data. The limit the backtest and the price source use.
+GAP_SESSIONS = ANCHOR_STALENESS_LIMIT
+
+SELL, WATCH, CLEAR, UNKNOWN, LEAVING = "sell", "watch", "clear", "unknown", "leaving"
 STATUS_LABEL = {
+    LEAVING: "Leaving",
     SELL: "Sold if unchanged",
     WATCH: "Watch",
     CLEAR: "Clear",
-    UNKNOWN: "Not ranked",
+    UNKNOWN: "Not judged",
 }
 
 
@@ -57,13 +73,70 @@ def qualified_ranks(rank_df: pd.DataFrame) -> pd.Series:
     return pd.Series(range(1, len(passing) + 1), index=passing["Symbol"].to_numpy())
 
 
-def assess(rank_df: pd.DataFrame, symbols: list[str], rules: Rules = Rules()) -> pd.DataFrame:
+def _d(day) -> str:
+    return f"{pd.Timestamp(day):%-d %b}"
+
+
+def left_index_on(membership: dict | None, symbol: str) -> pd.Timestamp | None:
+    """When our list last dropped ``symbol`` (it can lag the index by days)."""
+    days = [c["date"] for c in (membership or {}).get("changes") or [] if symbol in (c.get("removed") or [])]
+    return pd.Timestamp(max(days)) if days else None
+
+
+def unranked(symbol: str, prices: pd.DataFrame | None, membership: dict | None = None,
+             in_ranking: bool = False) -> tuple[str, str] | None:
+    """(status, why) for a holding no rule can be checked for; None if one can.
+
+    ``prices`` is the deep adjusted close, which keeps former members.
+    """
+    if prices is None or not len(prices):
+        return None if in_ranking else (UNKNOWN, "not in the ranked universe")
+    as_of = pd.Timestamp(prices.index[-1])
+    gone = delistings.terms(symbol, as_of)
+    if gone is not None:
+        cash = gone["CashPerShare"]
+        if pd.notna(cash):
+            return LEAVING, f"bought out for ${cash:,.2f} a share in cash on {_d(gone['Closed'])}; held as cash since"
+        return LEAVING, (f"stopped trading after {_d(gone['LastTrade'])}; "
+                         "held as cash at its last price since")
+    members = members_on(membership, as_of.date(), canonical=True) if membership else None
+    name = {"sp500": "S&P 500", "sp400": "S&P 400", "sp600": "S&P 600"}.get(
+        str((membership or {}).get("index")), "index")
+    outside = f"not in the {name}, so the strategy does not rank it"
+    seen = np.flatnonzero(prices[symbol].notna().to_numpy()) if symbol in prices.columns else []
+    if not len(seen):
+        if in_ranking:
+            return None
+        return UNKNOWN, outside if members is not None and symbol not in members else "no prices for it here"
+    last, behind = prices.index[seen[-1]], len(prices) - 1 - int(seen[-1])
+    if behind > GAP_SESSIONS:
+        return LEAVING, (f"no price since {_d(last)}: bought out, delisted, or missing from our data; "
+                         "carried at that price")
+    left = left_index_on(membership, symbol)
+    off = members is not None and symbol not in members and left is not None
+    if behind and not off:
+        return UNKNOWN, f"no price since {_d(last)}: sold at the check if it is still missing then"
+    if in_ranking:
+        return None
+    if members is None:
+        return UNKNOWN, "not in the ranked universe"
+    if symbol not in members:
+        if left is None:
+            return UNKNOWN, outside
+        return SELL, (f"no longer in the {name} (off our list since {_d(left)})"
+                      + (f"; no price since {_d(last)}" if behind else ""))
+    return UNKNOWN, f"too little price history to rank ({len(seen)} sessions)"
+
+
+def assess(rank_df: pd.DataFrame, symbols: list[str], rules: Rules = Rules(), *,
+           prices: pd.DataFrame | None = None, membership: dict | None = None) -> pd.DataFrame:
     """One row per holding with its room on each rule and a status.
 
     Cushions are fractions of today's price: how far it can fall before it
     crosses that line, with the line held where it is today. A negative
-    cushion means the rule is already broken. Symbols not in the ranking come
-    back with status "unknown": no rule can be checked for them.
+    cushion means the rule is already broken. Symbols no rule can be checked
+    for get their status from `unranked`, which needs the deep closes and the
+    index's timeline to say more than "not in the ranked universe".
     """
     by_sym = rank_df.drop_duplicates("Symbol").set_index("Symbol")
     qrank = qualified_ranks(rank_df)
@@ -71,8 +144,10 @@ def assess(rank_df: pd.DataFrame, symbols: list[str], rules: Rules = Rules()) ->
     near_ok = _flag(by_sym.get("Near 52W High"), by_sym.index)
     rows = []
     for sym in symbols:
-        if sym not in by_sym.index:
-            rows.append({"Symbol": sym, "status": UNKNOWN, "why": "not in the ranked universe"})
+        other = unranked(sym, prices, membership, in_ranking=sym in by_sym.index)
+        if other is not None:
+            rows.append({"Symbol": sym, "Industry": by_sym["Industry"].get(sym) if "Industry" in by_sym else None,
+                         "status": other[0], "why": other[1]})
             continue
         r = by_sym.loc[sym]
         ema_pct = pd.to_numeric(r.get("% 50 EMA"), errors="coerce")
@@ -117,7 +192,18 @@ def assess(rank_df: pd.DataFrame, symbols: list[str], rules: Rules = Rules()) ->
     out = pd.DataFrame(rows)
     if out.empty:
         return out
-    order = {SELL: 0, WATCH: 1, CLEAR: 2, UNKNOWN: 3}
+    if out["Industry"].isna().any():
+        from src.loaders import former_members
+
+        # A former member keeps the sector it last had on our lists.
+        labels = former_members.industry_for(out.loc[out["Industry"].isna(), "Symbol"])
+        out["Industry"] = [labels.get(s, "") if pd.isna(i) else i for s, i in zip(out["Symbol"], out["Industry"])]
+        out["Industry"] = out["Industry"].replace("Other", "")
+    for col in ("Rank", "Qualified rank", "Rank room", "vs 50 EMA %", "EMA cushion", "EMA ok",
+                "vs 52W high %", "High cushion", "High ok"):
+        if col not in out.columns:      # none of the holdings is ranked
+            out[col] = np.nan
+    order = {LEAVING: 0, SELL: 1, WATCH: 2, CLEAR: 3, UNKNOWN: 4}
     tight = out.apply(_tightness, axis=1, rules=rules)
     return (out.assign(_o=out["status"].map(order), _t=tight)
                .sort_values(["_o", "_t"]).drop(columns=["_o", "_t"]).reset_index(drop=True))
@@ -168,35 +254,22 @@ def _tightness(row, rules: Rules) -> float:
 
 
 def parse_holdings(text: str) -> list[tuple[str, float | None]]:
-    """Symbols with an optional buy price: "HFCL 126.5, QUESS@340, TCS"."""
+    """Symbols with an optional buy price: "NVDA 126.5, BRK.B@340, V".
+
+    A share class may be written BRK.B, BRK/B or BRK-B; the site's prices use
+    Yahoo's hyphen, so the first two are rewritten to it.
+    """
     import re
 
     out: list[tuple[str, float | None]] = []
     seen = set()
     for part in re.split(r"[,;\n]+", str(text or "")):
-        m = re.match(r"\s*([A-Za-z0-9&._-]{1,20})\s*(?:[@:\s]\s*[$₹]?\s*([0-9]+(?:\.[0-9]+)?))?\s*$", part)
+        m = re.match(r"\s*([A-Za-z0-9&./_-]{1,20})\s*(?:[@:\s]\s*[$]?\s*([0-9]+(?:\.[0-9]+)?))?\s*$", part)
         if not m:
             continue
-        sym = m.group(1).upper()
+        sym = re.sub(r"[./]", "-", m.group(1).upper())
         if sym in seen:
             continue
         seen.add(sym)
         out.append((sym, float(m.group(2)) if m.group(2) else None))
     return out[:200]
-
-
-def holdings_from_kite_csv(frame: pd.DataFrame) -> list[tuple[str, float | None]]:
-    """Kite Console's holdings export: Instrument, Qty., Avg. cost, ..."""
-    cols = {c.strip().lower().rstrip("."): c for c in frame.columns}
-    sym_col = cols.get("instrument") or cols.get("symbol") or cols.get("tradingsymbol")
-    if sym_col is None:
-        raise ValueError("no Instrument or Symbol column")
-    cost_col = cols.get("avg. cost") or cols.get("avg cost") or cols.get("average price")
-    out = []
-    for _, r in frame.iterrows():
-        sym = str(r[sym_col]).strip().upper().split("-")[0]
-        if not sym or sym == "NAN":
-            continue
-        cost = pd.to_numeric(r[cost_col], errors="coerce") if cost_col else np.nan
-        out.append((sym, None if pd.isna(cost) else float(cost)))
-    return out

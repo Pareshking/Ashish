@@ -46,7 +46,7 @@ COLUMN_NOTES = {
     "Entry date": "Session T+1: the close the stock was bought at",
     "Entry price": "Close on the entry date, in the run's price basis",
     "Entry rank": "Rank by composite momentum score among the stocks that passed every filter on T (1 = best)",
-    "Entry weight %": "Target weight of the book at entry, after the stock and industry caps",
+    "Entry weight %": "Weight the stock was bought at, after the stock and industry caps and the sizing rule",
     "Exit signal date": "Session T the sale was decided on (closed trades only)",
     "Exit date": "Session T+1 after the exit signal: the close the stock was sold at (closed trades only)",
     "Exit price": "Close on the exit date (closed trades only)",
@@ -66,7 +66,7 @@ class RunSpec:
     """What the run was, as the Backtest tab set it."""
 
     mode: str                    # "History from 2010" or "Live"
-    universe: str                # e.g. "S&P 500", "Nifty Total Market"
+    universe: str                # e.g. "S&P 500", "S&P 1500"
     benchmark: str
     first_fill: pd.Timestamp | None
     last_session: pd.Timestamp | None
@@ -245,16 +245,33 @@ def rules_table(spec: RunSpec, trades: pd.DataFrame) -> pd.DataFrame:
         "The row names the date")
     add("Exit rules", "Reason: Below the liquidity floor", "20-day average traded value under the floor on T"
         if spec.liquidity_floor_cr else "Not applicable: no floor in this run")
+    add("Exit rules", "Reason: No price", "The stock stopped trading (bought out or delisted)",
+        "Held at its last price, as cash, until the next rebalance; the row names the last price's date")
     add("Exit rules", "Reason: Rebalance Exit", "Any other change to the book",
         "Used only when none of the reasons above explains the sale")
 
     add("Sizing", "Weighting", spec.weight_method)
-    add("Sizing", "Stock cap", _pct(spec.stock_cap, 1), "A hard limit: never raised")
+    hold_cap, resets = s.get("hold_cap"), tuple(s.get("weight_reset_months") or ())
+    if hold_cap is None:
+        add("Sizing", "At each rebalance", "Every holding goes back to its target weight")
+    else:
+        since = f"From the {_date(s['hold_cap_from'])} signal: " if s.get("hold_cap_from") else ""
+        buys = (f"each new buy is {_pct(s['buy_size'], 1)} of the account at the last reset, paid from cash"
+                if s.get("buy_size") is not None else "new buys share the money freed")
+        when = ("every holding goes back to its target weight at the "
+                + " and ".join(f"{pd.Timestamp(2000, m, 1):%B}" for m in resets) + " signals"
+                if resets else "holdings are never reset to target")
+        add("Sizing", "At each rebalance",
+            f"{since}a kept holding keeps the weight the market gave it, cut back above {_pct(hold_cap)}",
+            f"{buys}; {when}")
+    add("Sizing", "Stock cap", _pct(spec.stock_cap, 1),
+        "A hard limit: never raised" if hold_cap is None else
+        f"On target weights, never raised; a kept holding may grow to {_pct(hold_cap)}")
     add("Sizing", "Industry cap", _pct(spec.sector_cap, 1) if spec.has_industry_map else "Not applied",
         "A hard limit: never raised" if spec.has_industry_map else "No industry map for this run")
-    cash = float(s.get("cap_cash_max", 0.0) or 0.0)
+    cash = float(s.get("cash_max", s.get("cap_cash_max", 0.0)) or 0.0)
     add("Sizing", "Cash", f"Up to {_pct(cash, 1)} of the book" if cash > 1e-6 else "None",
-        "Weight the caps cannot place is held as cash at 0%")
+        "At a rebalance: what the caps cannot place or the sizing rule leaves over, held at 0%")
 
     add("Costs", "Trading cost", f"{spec.cost_bps:g} bps a round trip, on one-way turnover",
         "Turnover is half the sum of the weight changes at a rebalance, so establishing a book costs half of this")

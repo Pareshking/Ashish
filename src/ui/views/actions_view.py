@@ -19,6 +19,7 @@ from src.ui.system_param import stock_href
 from src.core.market_time import ny_now
 from src.loaders.market_calendar import published_holidays
 from src.engine.exit_watch import (
+    LEAVING,
     RANK_SCALE,
     STATUS_LABEL,
     UNKNOWN,
@@ -29,32 +30,22 @@ from src.engine.exit_watch import (
     parse_holdings,
     qualified_ranks,
 )
-from src.core.config import MODEL_BOOK_CAPITAL
 from src.engine.actions import plan_rebalance
+from src.engine.systems import membership_for
 from src.engine.track_record import TRACK_RECORD_CONFIG
 from src.ui import holdings_store
 from src.ui import page_kit as kit
 from src.ui.components import gap_count, render_data_quality_footer
 from src.ui.views.qualified_view import render_qualified_view
 from src.ui.canonical_book import current_book
-from src.ui.widget_state import resolve
 from src.ui import formats as _fmt
 
 SOURCES = ["Model book", "My holdings"]
-
-KITE_CAPITAL_KEY = "ac_kite_capital"
-KITE_MIN_CAPITAL = 10_000
-KITE_MAX_CAPITAL = 1_000_000_000
 
 # Said once, as the Hold table's heading tooltips, not as a caption on every visit.
 CUSHION_HELP = ("Cushion: how far the price can fall from today before it crosses this line, "
                 "with the line held where it is today.")
 BUFFER_HELP = "Counts only stocks that pass both filters, the same count the strategy uses."
-
-
-def kite_capital() -> int:
-    """The capital the Kite basket is sized on: the reader's, else Portfolio's $1M."""
-    return resolve(KITE_CAPITAL_KEY, int(MODEL_BOOK_CAPITAL), lo=KITE_MIN_CAPITAL, hi=KITE_MAX_CAPITAL)
 
 
 def fill_due_note(as_of: pd.Timestamp, fill: pd.Timestamp, today: pd.Timestamp) -> str:
@@ -71,13 +62,12 @@ def fill_due_note(as_of: pd.Timestamp, fill: pd.Timestamp, today: pd.Timestamp) 
 
 
 def _session() -> pd.offsets.CustomBusinessDay:
-    # NSE's published holidays (data/reference/nse/holidays.csv, its holiday-master API).
     return pd.offsets.CustomBusinessDay(holidays=published_holidays())
 
 
 def next_rebalance(as_of: pd.Timestamp) -> tuple[pd.Timestamp, pd.Timestamp]:
-    """The check (last NSE session of this month) and the fill (first NSE
-    session of the next), skipping weekends and NSE's published holidays."""
+    """The check (last NYSE session of this month) and the fill (first NYSE
+    session of the next), skipping weekends and holidays."""
     day = _session()
     month_end = (as_of + pd.offsets.MonthEnd(0)).normalize()
     check = day.rollback(month_end)
@@ -91,17 +81,13 @@ def _day(t: pd.Timestamp, weekday: bool = False) -> str:
     return (f"{t:%a} " if weekday else "") + f"{t:%-d %b}"
 
 
-def last_price(adj_close: pd.DataFrame | None, symbol: str) -> pd.Timestamp | None:
-    """The last session ``symbol`` has a price for."""
-    if adj_close is None or symbol not in adj_close.columns:
-        return None
-    return adj_close[symbol].last_valid_index()
-
-
 def _sessions_between(a: pd.Timestamp, b: pd.Timestamp) -> int:
-    """NSE sessions after `a` up to and including `b` (Dussehra, 20 Oct 2026,
-    made the weekday count one too many, 13 Oct)."""
+    """NYSE sessions after `a` up to and including `b`, holidays left out."""
     return max(0, len(pd.date_range(a.normalize() + pd.Timedelta(days=1), b.normalize(), freq=_session())))
+
+
+def _first_upper(text: str) -> str:
+    return text[:1].upper() + text[1:]
 
 
 def _bar(room: float | None, ok: bool, scale: float, label: str) -> str:
@@ -125,7 +111,8 @@ def rows_html(a: pd.DataFrame, since: dict[str, float], rules: Rules) -> str:
             out.append(
                 f'<div class="xw-row unknown" role="row"><span class="xw-s" role="rowheader">{link}</span>'
                 f'<span class="xw-pill unknown" role="cell">{STATUS_LABEL[UNKNOWN]}</span>'
-                '<span class="xw-why" role="cell" aria-colspan="5" style="grid-column: 3 / -1">No rule can be checked.</span></div>')
+                '<span class="xw-why" role="cell" aria-colspan="5" style="grid-column: 3 / -1">'
+                f'{html.escape(_first_upper(str(r["why"])))}.</span></div>')
             continue
         q = r["Qualified rank"]
         room = r["Rank room"]
@@ -161,12 +148,20 @@ def rows_html(a: pd.DataFrame, since: dict[str, float], rules: Rules) -> str:
     return f'<div class="xw" role="table" aria-label="Exit watch">{head}{"".join(out)}</div>'
 
 
-def _my_holdings(rank_df: pd.DataFrame) -> tuple[list[str], dict[str, float], str]:
+def _my_holdings(rank_df: pd.DataFrame,
+                 adj_close: pd.DataFrame | None = None) -> tuple[list[str], dict[str, float], str]:
     entries = holdings_store.items()
     cmp = pd.to_numeric(rank_df.drop_duplicates("Symbol").set_index("Symbol").get("CMP"),
                         errors="coerce")
-    since = {s: (float(cmp.get(s)) / p - 1) for s, p in entries
-             if p and cmp is not None and pd.notna(cmp.get(s))}
+    now = {} if cmp is None else cmp.dropna().to_dict()
+    # A holding the ranking does not list keeps its last price: the cash paid
+    # for one bought out, the close of one that left the index.
+    for s, _p in entries:
+        if s not in now and adj_close is not None and s in adj_close.columns:
+            seen = adj_close[s].dropna()
+            if len(seen):
+                now[s] = seen.iloc[-1]
+    since = {s: (float(now[s]) / p - 1) for s, p in entries if p and s in now}
     return [s for s, _p in entries], since, "your buy price"
 
 
@@ -192,7 +187,8 @@ def _held_since(book: pd.DataFrame | None, sym: str) -> str:
     return "" if d.empty or pd.isna(d.iloc[0]) else f"Held since {_day(d.iloc[0])}"
 
 
-def sells_html(a: pd.DataFrame, sells: list[str], since: dict[str, float], entries) -> str:
+def sells_html(a: pd.DataFrame, sells: list[str], since: dict[str, float], entries,
+               verb: str = "Sell") -> str:
     by = a.set_index("Symbol")
     # Column names for a screen reader only: the list reads as rows by eye.
     rows = ['<div class="ac-row sell sr-only" role="row"><span role="columnheader">Holding</span>'
@@ -205,10 +201,10 @@ def sells_html(a: pd.DataFrame, sells: list[str], since: dict[str, float], entri
         rows.append(
             f'<div class="ac-row sell" role="row"><span class="xw-s" role="rowheader"><a href="{stock_href(s)}" target="_self">'
             f'{html.escape(s)}</a><small>{html.escape(str(by.loc[s, "Industry"]) if s in by.index else "")}</small></span>'
-            f'<span class="ac-why" role="cell"><b>Sell</b> · {html.escape(why)}</span>'
+            f'<span class="ac-why" role="cell"><b>{verb}</b> · {html.escape(why)}</span>'
             f'<span class="ac-when" role="cell">{html.escape(entries(s))}</span>'
             f'<span class="xw-ret {cls}" role="cell">{_fmt.pct(ret)}</span></div>')
-    return f'<div class="xw" role="table" aria-label="Sell">{"".join(rows)}</div>'
+    return f'<div class="xw" role="table" aria-label="{verb}">{"".join(rows)}</div>'
 
 
 def buys_html(rank_df: pd.DataFrame, buys: list[str], qrank: pd.Series) -> str:
@@ -268,7 +264,7 @@ def render_actions_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
     book, _record = None, None
     if source == "My holdings":
         _edit_holdings()
-        symbols, since, _basis = _my_holdings(rank_df)
+        symbols, since, _basis = _my_holdings(rank_df, adj_close)
         entries = lambda s: ""  # noqa: E731 -- buy dates are not recorded for your holdings
         top_n = len(symbols)
     else:
@@ -288,7 +284,7 @@ def render_actions_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
             kit.empty("The model book is not available:",
                       "the strategy needs about 18 months of price history to form one.")
     else:
-        a = assess(rank_df, symbols, rules)
+        a = assess(rank_df, symbols, rules, prices=adj_close, membership=membership_for(system))
         # The caps the model book's own run uses, read from the pinned record
         # config, so the weights here are its weights.
         # The six-monthly reset from the 30 Nov 2026 signal (owner, 8 Nov): for the
@@ -308,26 +304,22 @@ def render_actions_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
                               sector_cap=float(cfg["sector_cap"]),
                               standing=standing_weights(book, adj_close) if lwr else None,
                               hold_cap=cfg.get("hold_cap") if lwr else None,
-                              buy_weight=buy_w)
-        n_unknown = int((a["status"] == UNKNOWN).sum())
+                              buy_weight=buy_w, assessed=a)
         n_watch = int(a[a["Symbol"].isin(plan.holds)]["status"].eq(WATCH).sum())
         kit.readings([
             kit.Reading("Sell", f"{len(plan.sells)}", "break a rule at today's close",
                         "down" if plan.sells else ""),
+            # Sell + leaving + hold + not judged are all the holdings.
+            *([kit.Reading("Leaving", f"{len(plan.leaving)}", "bought out, or no price any more")] if plan.leaving else []),
             kit.Reading("Buy", f"{len(plan.buys)}", "", "up" if plan.buys else ""),
             kit.Reading("Hold", f"{len(plan.holds)}",
                         f"{n_watch} close to a rule" if n_watch else "all clear of the rules"),
+            *([kit.Reading("Not judged", f"{len(plan.not_judged)}", "no rule can be checked")]
+              if plan.not_judged else []),
             kit.Reading("Next rebalance", _day(check, weekday=True),
                         timing_note.strip()
                         or f"{n_sess} session{'s' if n_sess != 1 else ''} away · fills {_day(fill, weekday=True)}"),
         ], "Actions")
-        if n_unknown:
-            gone = [f"{s} (last price {_day(p)})" if (p := last_price(adj_close, s)) is not None else s
-                    for s in a.loc[a["status"] == UNKNOWN, "Symbol"]]
-            kit.note(f"Not ranked: {', '.join(gone)}.",
-                     "Bought out, or no longer in the index, so no rule can be checked. "
-                     f"The next rebalance replaces {'it' if n_unknown == 1 else 'them'}.")
-
         with kit.card("Sell", "ac_sell"):
             if plan.sells:
                 st.html(sells_html(a, plan.sells, since, entries))
@@ -338,6 +330,11 @@ def render_actions_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
                 kit.caption("Sell in full.")
             else:
                 kit.caption("None.")
+
+        if plan.leaving:
+            with kit.card("Leaving", "ac_leaving", "bought out, or no price any more"):
+                st.html(sells_html(a, plan.leaving, since, entries, verb=STATUS_LABEL[LEAVING]))
+                kit.caption("Nothing to sell. The next rebalance fills the place with a new buy.")
 
         qrank = qualified_ranks(rank_df)
         with kit.card("Buy", "ac_buy", "best qualified, not held"):
