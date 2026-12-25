@@ -3,13 +3,14 @@ Walk-forward historical backtesting engine with zero look-ahead bias and transac
 
 Features:
   1. Zero Look-Ahead Execution (Rank at T close -> Trade at T+1)
-  2. Transaction Cost & Slippage Drag Matrix (STT, Stamp Duty, Brokerage, Slippage)
+  2. Trading cost: one figure in bps a round trip, charged on one-way turnover
   3. Rank Persistence Buffer Zones (Minimize turnover and transaction friction)
   4. Full Performance Attribution (CAGR, Sharpe, Sortino, Calmar, Max DD, Turnover)
 """
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, Sequence
 
 import numpy as np
@@ -17,11 +18,12 @@ import pandas as pd
 import streamlit as st
 
 from src.core.config import HIGH_52W_MIN_OBSERVATIONS, MOMENTUM_WINDOWS, RISK_FREE_RATE
-from src.engine.calendar_momentum import anchor_frame, period_sharpe_at, winsorised_z
+from src.engine.calendar_momentum import ANCHOR_STALENESS_LIMIT, anchor_frame, period_sharpe_at, winsorised_z
 from src.engine.corporate_actions import adjust_prices
 from src.engine import compute_gate, liquidity
 from src.engine.membership import members_on
 from src.engine.portfolio import apply_caps
+from src.loaders import delistings
 
 # MOMENTUM_WINDOWS are calendar months; warmup arithmetic needs trading sessions.
 SESSIONS_PER_MONTH: int = 21
@@ -134,6 +136,27 @@ def _fill_price(prices: pd.DataFrame, symbol: str, idx: int) -> float:
     return float(value)
 
 
+def price_ended(prices: pd.DataFrame, symbol: str, idx: int) -> pd.Timestamp | None:
+    """The session of ``symbol``'s last print, when that is more than
+    ANCHOR_STALENESS_LIMIT sessions before row ``idx``; None while it still trades.
+
+    A stock bought out or delisted has no more prices. Its position is carried at
+    the last one and earns nothing, which is what cash does here, so it is cash
+    in all but name; this lets a caller say so. A hole of a few sessions is a
+    data gap, not an ending (the limit is the one the scorer uses).
+    """
+    if symbol not in prices.columns or not len(prices):
+        return None
+    idx = min(idx, len(prices) - 1)
+    seen = np.flatnonzero(prices[symbol].iloc[: idx + 1].notna().to_numpy())
+    if not len(seen):
+        return None
+    known = symbol in delistings.closed_by(prices.index[idx])   # no need to wait and see
+    if not known and idx - int(seen[-1]) <= ANCHOR_STALENESS_LIMIT:
+        return None
+    return pd.Timestamp(prices.index[int(seen[-1])])
+
+
 def _round_trip_return(entry: float, exit_: float) -> float:
     """Realised return, or NaN when either leg has no price. Never a fake 0%."""
     if not np.isfinite(entry) or not np.isfinite(exit_) or entry <= 0:
@@ -190,27 +213,45 @@ def _composite_z_score(
 # cap holds for the company (Paresh's rule, owner 2026-10-02, for Tata Motors
 # and its DVR; here the US share classes, found 10 Nov 2026 when a replay held
 # both GOOG and GOOGL).
-def _same_company() -> dict[str, str]:
-    """Share lines of one company (US share classes: GOOG/GOOGL, FOX/FOXA,
-    NWS/NWSA, UA/UAA, CWEN/CWEN-A, CENT/CENTA on 10 Nov 2026), from
-    data/universe.csv: the same company name once "(Class A)" and the like are
-    taken off. The SEC CIK is not trusted alone: Wikipedia gave Indivior and
-    Supernus the same one. Each line maps to one company key."""
-    import re
-    from pathlib import Path
+_SHARE_CLASS = r"\s*\((?:class|series)\s+[a-z0-9]+\)|\s+(?:class|series)\s+[a-z0-9]+$"
 
-    path = Path(__file__).resolve().parents[2] / "data" / "universe.csv"
+
+def _same_company(data: Path = Path(__file__).resolve().parents[2] / "data") -> dict[str, str]:
+    """Share lines of one company (US share classes: GOOG/GOOGL, FOX/FOXA,
+    NWS/NWSA, UA/UAA, CENT/CENTA on 10 Nov 2026): the same company name once
+    "(Class A)" and the like are taken off. The SEC CIK is not trusted alone:
+    Wikipedia gave Indivior and Supernus the same one. Each line maps to one
+    company key.
+
+    Today's lines come from universe.csv. Lines that have since left the index
+    (Discovery's DISCA and DISCK, both held Feb-Mar 2021 until 25 Dec 2026) come
+    from the month-end lists, and only where BOTH names state a share class at
+    the same month-end: those lists also carry one name against two companies
+    (BKU and BL, DOC and PEAK).
+    """
+    groups: list[list[str]] = []
     try:
-        u = pd.read_csv(path, dtype=str, keep_default_na=False)
+        u = pd.read_csv(data / "universe.csv", dtype=str, keep_default_na=False)
+        key = u["Company"].str.lower().str.replace(_SHARE_CLASS, "", regex=True).str.strip(" .,")
+        groups += list(u.groupby(key)["Yahoo"].apply(list))
     except (OSError, ValueError):
-        return {}
-    key = u["Company"].str.lower().map(
-        lambda n: re.sub(r"\s*\((class|series)\s+[a-z0-9]+\)|\s+class\s+[a-z0-9]+$", "", n).strip(" .,"))
-    groups = u.groupby(key)["Yahoo"].apply(list)
+        pass
+    try:
+        m = pd.read_csv(data / "membership_monthly.csv", dtype=str, keep_default_na=False,
+                        usecols=["Date", "Yahoo", "Company"])
+        m = m[m["Company"].str.contains(r"\b(?:class|series)\b", case=False, regex=True)]
+        name = m["Company"].str.lower()
+        m = m[name.str.contains(_SHARE_CLASS, regex=True)]
+        key = m["Company"].str.lower().str.replace(_SHARE_CLASS, "", regex=True).str.strip(" .,")
+        groups += list(m.groupby([m["Date"], key])["Yahoo"].apply(lambda s: sorted(set(s))))
+    except (OSError, ValueError):
+        pass
     out: dict[str, str] = {}
-    for lines in groups[groups.map(len) > 1]:
-        company = sorted(lines)[0]
-        out.update({s: company for s in lines})
+    for lines in groups:
+        if len(lines) > 1:
+            company = next((out[s] for s in lines if s in out), sorted(lines)[0])
+            for s in lines:
+                out.setdefault(s, company)
     return out
 
 
@@ -356,8 +397,12 @@ def _exit_reason(
     signal_date: Any = None,
     near_ath: pd.Series | None = None,
     ath_pct: float | None = None,
+    no_price_since: pd.Timestamp | None = None,
 ) -> str:
     """Why a held name is being sold, in the order the filters actually bind.
+
+    ``no_price_since`` (price_ended) comes first of all: a stock with no price
+    has not closed below its EMA or left its high, it has stopped trading.
 
     The last two gates are the ones a name can fail with its price filters
     intact: it is not in the index on the signal date, or it trades below the
@@ -367,6 +412,8 @@ def _exit_reason(
     if symbol in full_ranked.index:
         rk = full_ranked.index.get_loc(symbol) + 1
         return f"Rank Dropped (#{rk} > Buffer {effective_buffer})"
+    if no_price_since is not None:
+        return f"No price since {no_price_since:%d %b %Y}"
     if not above_ema.get(symbol, False):
         return f"Trend Breakdown (< {ema_period} EMA)"
     if not near_high.get(symbol, False):
@@ -399,6 +446,9 @@ def _index_mask(
     members = members_on(membership, pd.Timestamp(on).date(), canonical=True)
     if members is None:
         return None
+    # Off the list the day it stops trading: our list can keep a bought-out stock
+    # for days, and the book must not buy one that no longer trades.
+    members = members - delistings.closed_by(on)
     return pd.Series(columns.isin(members), index=columns)
 
 
@@ -587,7 +637,7 @@ def _let_winners_run(target: pd.Series, standing: pd.Series, prev_holdings,
 def _fixed_buys(target: pd.Series, standing: pd.Series, prev_holdings, hold_cap: float,
                 buy_w: float, sector_map: dict[str, str] | None = None,
                 sector_cap: float | None = None) -> pd.Series:
-    """The owner's rule (8 Nov 2026), research: kept names keep their drifted
+    """The live rule between resets (owner, 8 Nov 2026): kept names keep their drifted
     weight, trimmed only above `hold_cap`; each new buy gets `buy_w` (a fixed
     amount as a share of today's book) from cash; short of cash, the buys share
     it equally; cash left over stays cash; no kept name is sold to fund a buy.
@@ -1086,18 +1136,19 @@ def run_backtest(
     30 Nov 2026 signal); earlier signals keep the monthly reset, so frozen
     months are untouched. None with a ``hold_cap`` applies it throughout
     (research). ``hold_cap`` None is the monthly reset everywhere.
-    ``buy_size``: research only (owner, 8 Nov 2026), used with ``hold_cap``: each
+    ``buy_size``: the live rule from the 30 Nov 2026 signal, with
+    ``weight_reset_months`` below (owner, 8 Nov 2026), used with ``hold_cap``: each
     new buy is ``buy_size`` (0.05) of the account as it stood at the last
     financial-year end (31 March; the first book's capital before that), a
     fixed amount for the year, paid from cash; when cash is short the buys share
     it equally (fewer shares); cash left over stays cash; kept names are never
     sold to fund a buy and still trim above ``hold_cap``. See `_fixed_buys`.
-    ``weight_reset_months``: research only (owner, 8 Nov 2026), with
+    ``weight_reset_months``: the live rule is (3, 9) (owner, 8 Nov 2026), with
     ``buy_size``: at a signal in one of these months (3 = end of March,
     (3, 9) = March and September) every holding goes back to its target
     weight, and the buy amount becomes ``buy_size`` of the account then;
     between resets the ``buy_size`` rule applies. None keeps the yearly
-    31 March base of ``buy_size`` alone.
+    31 March base of ``buy_size`` alone (research only).
 
     Research filters (owner, 10 Nov 2026; src/engine/filters.py,
     docs/RESEARCH_FILTERS.md). All off by default, and off they leave every
@@ -1367,8 +1418,9 @@ def run_backtest(
     # The fill `prev_weights` was struck at, so the next fill knows how far the
     # book has drifted since. None until the first book is established.
     prev_fill_idx: int | None = None
-    # buy_size (research): the account's value at the latest fill, and at the
-    # last financial-year end, as multiples of the first book's capital.
+    # buy_size: the account's value at the latest fill, and at the last weight
+    # reset (without reset months: the last 31 March), as multiples of the first
+    # book's capital.
     acct, base_acct, base_fy = 1.0, 1.0, None
     prev_holdings: list[str] = []
     effective_buffer = buffer_n if buffer_n is not None else int(top_n * 1.5)
@@ -1377,6 +1429,7 @@ def run_backtest(
     # Local to this run, so concurrent sessions cannot see each other's.
     scheme_neutralised_seen = False
     cap_cash_max = 0.0  # largest share a hard cap left uninvested at a reported rebalance
+    cash_max = 0.0      # largest share in cash at a reported rebalance, whatever left it there
 
     for i, start_idx in enumerate(rebal_dates):
         # Three distinct indices, previously collapsed into two:
@@ -1495,8 +1548,7 @@ def run_backtest(
             prev_weights, prices_ff, prev_fill_idx, fwd_start
         )
         if buy_size is not None:
-            # The account's value at this fill, and at the last 31 March (the
-            # owner's yearly reset of the buy amount).
+            # The account's value at this fill, and at the last reset.
             if prev_fill_idx is not None:
                 acct *= (1.0 + _book_return(prev_weights, prices_ff, prev_fill_idx,
                                             prev_fill_idx, fwd_start))
@@ -1521,6 +1573,8 @@ def run_backtest(
         full_w, turnover_period, friction_drag = _step_portfolio_allocation(
             wts, standing_weights, prices.columns, cost_bps
         )
+        if (not stateful_history) or dates[start_idx + 1] >= window_start:
+            cash_max = max(cash_max, 1.0 - float(full_w.sum()))
         if buy_size is not None:
             acct *= (1.0 - friction_drag)
         prev_weights = full_w
@@ -1551,6 +1605,7 @@ def run_backtest(
                 exit_ema_period or ema_period, exit_high_pct or high_pct, effective_buffer,
                 index_mask=idx_mask, liq_mask=liq_mask, signal_date=dates[start_idx],
                 near_ath=keep_ath, ath_pct=exit_ath_pct or ath_pct,
+                no_price_since=price_ended(prices, s, start_idx),
             )
 
             pos = open_positions.pop(s, None)
@@ -1787,6 +1842,7 @@ def run_backtest(
             entry_dt = pos["entry_date"]
             unrealized_ret = _round_trip_return(p_entry, p_curr)
             h_days = (last_dt - entry_dt).days if (last_dt and entry_dt) else 0
+            ended = price_ended(prices, s, last_sim_idx)
             closed_trades.append(
                 {
                     # "Active (Aug-2026)" was read as "August is the current
@@ -1803,7 +1859,8 @@ def run_backtest(
                     "Exit Price": p_curr,
                     "Return %": unrealized_ret,
                     "Holding (Days)": h_days,
-                    "Reason for Exit": "🟢 Still held at window close",
+                    "Reason for Exit": "🟢 Still held at window close"
+                    + (f" · no price since {ended:%d %b %Y}, counts as cash" if ended is not None else ""),
                     "Status": "Open",
                     "Sector": sec_map.get(s, ""),
                     "Entry Signal Date": pos.get("signal_date", pd.NaT),
@@ -1965,6 +2022,7 @@ def run_backtest(
                             index_mask=p_idx_mask, liq_mask=p_liq,
                             signal_date=prices.index[rebal_idx],
                             near_ath=p_keep_ath, ath_pct=exit_ath_pct or ath_pct,
+                            no_price_since=price_ended(prices, s, rebal_idx),
                         ),
                     }
                 )
@@ -2109,7 +2167,8 @@ def run_backtest(
     # error grew with the month's turnover -- up to a full 100% book
     # establishment carried for free. Charge it the same way the loop does.
     mtd_cost = 0.0
-    if mtd_basis == "rebalanced book" and len(mtd_wts):
+    # Also when the new book is empty: selling everything is a trade too.
+    if mtd_basis == "rebalanced book":
         _new_full = pd.Series(0.0, index=prices.columns, dtype=float)
         _shared = [s for s in mtd_wts.index if s in _new_full.index]
         _new_full.loc[_shared] = [float(mtd_wts[s]) for s in _shared]
@@ -2145,7 +2204,10 @@ def run_backtest(
 
     strategy_mtd: float | None = None
     benchmark_mtd: float | None = None
-    if mtd_base_idx is not None and mtd_base_idx < as_of_idx:
+    # From mtd_from_idx, not the fill: on the fill session itself the old book has
+    # earned that day (the frozen month will count it), though the new one has not
+    # started. A system's first fill has no earlier book, so it has no return yet.
+    if mtd_base_idx is not None and mtd_from_idx < as_of_idx:
         # No renormalisation over names that failed to price: a missing leg
         # contributes nothing, exactly as it does in the daily accrual loop.
         acc = 0.0
@@ -2160,7 +2222,9 @@ def run_backtest(
                 acc += w * r
                 priced += w
         # Net, like every frozen month it will sit beside.
-        strategy_mtd = ((1.0 + pre_fill) * (1.0 + acc - mtd_cost) - 1.0) if priced > 0 else None
+        # A rebalance to cash holds nothing to price: its return is the old book's.
+        to_cash = mtd_basis == "rebalanced book" and not len(mtd_holdings)
+        strategy_mtd = ((1.0 + pre_fill) * (1.0 + acc - mtd_cost) - 1.0) if priced > 0 or to_cash else None
 
         if benchmark_level is not None:
             b0 = benchmark_level.iloc[mtd_from_idx]
@@ -2177,6 +2241,10 @@ def run_backtest(
         ),
         "mtd_pre_fill": pre_fill,
         "mtd_basis": mtd_basis,
+        # Held stocks that have stopped trading: "Price Now" in the live book is
+        # the price of this date, and the position is cash in all but name.
+        "price_ended": {r["Symbol"]: d for r in live_rows
+                        if (d := price_ended(prices, r["Symbol"], as_of_idx)) is not None},
         "strategy_mtd": strategy_mtd,
         "mtd_cost": mtd_cost,
         "strategy_mtd_gross": (strategy_mtd + mtd_cost) if strategy_mtd is not None else None,
@@ -2242,4 +2310,8 @@ def run_backtest(
             monthly_df, prices, rebal_dates, _membership, pit_periods,
             current_universe_periods, actions_applied, scheme_neutralised_seen,
         )) | {"cap_cash_max": cap_cash_max},
+        # The weighting rule this run used and the most it left in cash, for the
+        # export's rules file.
+        "weighting": {"cash_max": cash_max, "hold_cap": hold_cap, "hold_cap_from": hold_cap_from,
+                      "buy_size": buy_size, "weight_reset_months": tuple(weight_reset_months or ())},
     }

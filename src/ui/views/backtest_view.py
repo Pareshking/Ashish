@@ -719,7 +719,7 @@ def _backtest_tab(
                 weight_method=bt_weight, cost_bps=cost_drag_bps,
                 stock_cap=stock_cap, sector_cap=sector_cap, weights=tuple(active_weights),
                 liquidity_floor_cr=float(liquidity_floor_cr or 0.0), price_basis=price_basis,
-                has_industry_map=bool(sec_map), stats=stats,
+                has_industry_map=bool(sec_map), stats={**stats, **bt_res.get("weighting", {})},
                 ema_period=int(ema_period), high_pct=high_pct, ath_pct=ath_pct,
                 ath_min_years=float(ath_min_years), score_method=score_method,
                 exit_ema_period=exit_rules["exit_ema_period"],

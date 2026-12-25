@@ -18,6 +18,7 @@ from src.engine.track_record import build_combined_grid, load_ledger
 from src.loaders.price_loader import fetch_benchmark_history
 from src.ui import page_kit as kit
 from src.ui import system_param
+from src.engine.exit_watch import unranked
 from src.ui.canonical_book import current_book
 from src.ui.components import _render_calendar_returns, gap_count, render_data_quality_footer
 from src.ui.charts import render_correlation_heatmap
@@ -122,6 +123,10 @@ def _benchmark_returns_from_daily(
     return day, mtd, total
 
 
+# The "industry" of a holding that no longer trades (bought out or delisted).
+ENDED_LABEL = "Cash (no longer priced)"
+
+
 def build_portfolio_tracker(
     book: pd.DataFrame,
     rank_df: pd.DataFrame,
@@ -159,6 +164,9 @@ def build_portfolio_tracker(
     # app may also carry TradingView sector/industry fields for other systems,
     # but Portfolio exposure must not silently replace the NSE taxonomy here.
     out["Sector / Industry"] = mapped("Industry", "—").replace(["", "—"], np.nan).fillna("Not in the index now")
+    if "Price Ended" in out.columns:
+        # A stock bought out or delisted is cash, not a sector.
+        out.loc[out["Price Ended"].notna(), "Sector / Industry"] = ENDED_LABEL
     out["Current Rank"] = pd.to_numeric(mapped("Rank"), errors="coerce")
     out["Market Cap ($B)"] = pd.to_numeric(mapped("Market Cap ($B)"), errors="coerce")
 
@@ -674,6 +682,11 @@ def render_portfolio_view(calc, rank_df: pd.DataFrame) -> None:
         f"{n_holdings} positions",
     ):
         render_saas_table(current_view, max_height=620, variant="portfolio")
+        # The same words Actions uses for the same holding.
+        for sym in table.loc[table["Sector / Industry"] == ENDED_LABEL, "Symbol"]:
+            said = unranked(sym, prices)
+            if said:
+                kit.caption(f"{sym}: {said[1]}.")
 
     sector = table.groupby("Sector / Industry", dropna=False).agg(
         Weight=("Weight %", "sum"), Holdings=("Symbol", "count")
