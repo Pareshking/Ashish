@@ -702,7 +702,6 @@
       "IPG",
       "IPGP",
       "IQV",
-      "IR",
       "IRBT",
       "IRDM",
       "IRM",
@@ -1328,6 +1327,7 @@
       "TSCO",
       "TSE",
       "TSN",
+      "TT",
       "TTC",
       "TTEC",
       "TTEK",
@@ -1522,8 +1522,8 @@
     {
       "date": "2020-03-31",
       "added": [
+        "IR",
         "SVC",
-        "TT",
         "WTRG"
       ],
       "removed": [
@@ -3909,7 +3909,6 @@
           "BAC",
           "BAX",
           "BBBY",
-          "BBT",
           "BBY",
           "BCR",
           "BDK",
@@ -3981,6 +3980,7 @@
           "CVX",
           "D",
           "DD",
+          "DD-201708",
           "DE",
           "DELL",
           "DF",
@@ -3993,7 +3993,6 @@
           "DNR",
           "DO",
           "DOV",
-          "DOW",
           "DRI",
           "DTE",
           "DTV",
@@ -4044,7 +4043,7 @@
           "FSLR",
           "FTI",
           "FTR",
-          "GAS",
+          "GAS-201112",
           "GD",
           "GE",
           "GENZ-201104",
@@ -4216,7 +4215,7 @@
           "PH",
           "PHM",
           "PKI",
-          "PLD",
+          "PLD-201106",
           "PLL",
           "PM",
           "PNC",
@@ -4291,6 +4290,7 @@
           "TE",
           "TEG",
           "TER",
+          "TFC",
           "TGNA",
           "TGT",
           "THC",
@@ -4431,7 +4431,7 @@
         {
           "date": "2010-11-30",
           "added": [
-            "IR"
+            "TT"
           ],
           "removed": [
             "PTV"
@@ -4497,10 +4497,12 @@
         {
           "date": "2011-06-30",
           "added": [
-            "ANRZQ"
+            "ANRZQ",
+            "PLD"
           ],
           "removed": [
-            "MEE"
+            "MEE",
+            "PLD-201106"
           ]
         },
         {
@@ -4548,11 +4550,13 @@
           "added": [
             "BWA",
             "DLTR",
+            "GAS",
             "PRGO",
             "TRIP"
           ],
           "removed": [
             "AKS",
+            "GAS-201112",
             "MWW",
             "SUNEQ",
             "TLAB"
@@ -5218,7 +5222,7 @@
           ],
           "removed": [
             "DD",
-            "DOW",
+            "DD-201708",
             "SPLS"
           ]
         },
@@ -5474,14 +5478,12 @@
             "LYV",
             "ODFL",
             "STE",
-            "TFC",
             "VIAC",
             "WRB",
             "ZBRA"
           ],
           "removed": [
             "AMG",
-            "BBT",
             "CBS",
             "JEC",
             "MAC",
@@ -5502,7 +5504,7 @@
         {
           "date": "2020-03-31",
           "added": [
-            "TT"
+            "IR"
           ],
           "removed": [
             "XEC"

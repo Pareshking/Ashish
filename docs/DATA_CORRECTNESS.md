@@ -428,6 +428,31 @@ frozen months never change. With the right ones March would read -5.75% (recorde
 **Safehold.** Yahoo's SAFE before 31 Mar 2023 is iStar's history (listed as STAR). The S&P 600 lists
 now read STAR on it, and the old Safehold is SAFE-202303, without prices.
 
+## Five more reused tickers in the S&P 500's past (25 Dec 2026, TODO B71)
+
+**The fault.** Found while matching each member to its SEC filer. A ticker's past was priced as the company that
+holds it today:
+
+| Member | Months | Priced as | Now |
+|---|---|---|---|
+| BB&T (BBT) | to Nov 2019 | Berkshire Hills Bancorp | its own history, stored as TFC |
+| Ingersoll-Rand plc (IR) | to Feb 2020 | nothing until May 2017, then Gardner Denver | its own history, stored as TT |
+| Dow Chemical (DOW) | to Aug 2017 | nothing | its own history, stored as DD |
+| DuPont (DD) | to Aug 2017 | Dow Chemical | no price |
+| Nicor (GAS), old ProLogis (PLD) | to Nov and May 2011 | AGL Resources, AMB Property | no price |
+
+**Evidence.** The filer numbers beside the tickers in Wikipedia's S&P 500 revision 614647412, and daily returns against
+github:Johnbrick123/sp500-data (rows in `data/reused_tickers.csv`). The identity check of B56 missed these: that
+dataset files a plain ticker under today's owner too, so both were wrong together. All of its tickers with a date
+suffix were compared this time.
+
+**Effect.** 24 engine runs and 128 of stage 10 (MOMENTUM_PREREG.md) before and after: no return moves by more than
+0.1 point a year and no verdict against the live rules changes. The S&P 500 book of the live rules: 13.01% a year
+before, 13.02% after. January-November 2026 replay to the recorded figures exactly.
+
+**Left open.** DuPont, Nicor and old ProLogis have no licensed price source. The old spells of CEG, DELL, FOX, FOXA,
+HWM, Q and SNDK have none either: these members are missing from the backtest, not wrong. Stages 1 to 9 were not rerun.
+
 ## Decisions
 
 - **Universe: S&P 1500, one system** (owner, 10 Nov 2026).

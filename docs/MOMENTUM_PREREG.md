@@ -1980,3 +1980,9 @@ lead stays F2, tracked monthly from January 2027 (TODO B69).
 **Known weaknesses, left as registered.** CL has no cap: with a takeover target pinned in price it once held 53% in
 one stock (CPGX, May 2016), and it held 89% in stocks on average. CF lacks its payout leg, so its result is not the
 Conservative Formula's. QM, GH and JTV rules are from memory. Sector labels are today's. S&P 500 only.
+
+**Correction, 25 Dec 2026 (same day).** BB&T, Ingersoll-Rand and DuPont were priced as other companies in the S&P 500's
+past (DATA_CORRECTNESS.md, B71). All 128 runs and L, base and F2 were rerun on the corrected lists: FL 19.69% (was 19.60%),
+F2 16.95% (16.94%), JTV 15.54% (15.60%), L 13.02% (13.01%); no other row moves by more than 0.08 points. No verdict
+against L changes; the choice of part B is the same and fails the same way (+0.81 points, 62% of draws). Reality
+check: 0.33 against L, 0.37 against the S&P 500. The tables above are the first run's.
