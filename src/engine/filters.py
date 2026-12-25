@@ -10,7 +10,8 @@ None of this changes the score. The System-1 Sharpe composite
 (calendar_momentum.py) still ranks every name. A filter here either removes a
 name from the qualified list at a signal (a gate), or reorders the best few
 qualified names (a tie-break), or says the market as a whole is risk-off. The
-live record and every page run with all of them off (run_backtest's defaults).
+live record and every page run with all of them off (run_backtest's defaults),
+except ``pinned_by_deal``, which is a live rule.
 
 Conventions, so a caller cannot mix them up:
 
@@ -19,7 +20,7 @@ Conventions, so a caller cannot mix them up:
   of the same shape. The value on row t uses closes up to and including t
   only: a signal on t can read row t with no look-ahead.
 * Market-level functions take one adjusted close series (the benchmark,
-  SPTM total return) and return a boolean series, True = risk ON.
+  SPY total return) and return a boolean series, True = risk ON.
 * Windows are in SESSIONS (252 a year, 21 a month) unless the name says
   months. A window not yet full gives NaN, never a value from fewer days.
 * Where the literature says "lower is better" (FIP, MAX, volatility) the
@@ -57,6 +58,26 @@ def _month_end_rows(index: pd.DatetimeIndex) -> pd.DatetimeIndex:
 
 
 # ── stock level ──────────────────────────────────────────────────────────────
+
+PINNED_WINDOW = 42      # sessions
+PINNED_VOLATILITY = 0.05  # a year
+PINNED_FROM = pd.Timestamp("2026-12-31")   # first signal of the live book it applies to
+
+
+def pinned_by_deal(close: pd.DataFrame, window: int = PINNED_WINDOW,
+                   threshold: float = PINNED_VOLATILITY) -> pd.DataFrame:
+    """True where a stock's price is held in place by an agreed cash takeover:
+    its annualised volatility over the last 42 sessions is below 5%.
+
+    Not a research filter: part of the live rules from the 31 Dec 2026 signal
+    (owner, 25 Dec 2026, after AES sat in the book until its $15.00 buyout closed).
+    A small rise over almost no volatility is a high score and no momentum. Of the
+    141 S&P 500 month-ends it flags from Dec 2010 to Dec 2026, every one was in a
+    deal; a 10-15% floor would have taken hundreds of ordinary companies
+    (docs/MOMENTUM_PREREG.md, stage 7). False where the window is not full."""
+    vol = close.pct_change(fill_method=None).rolling(window).std() * np.sqrt(SESSIONS_PER_YEAR)
+    return vol < threshold
+
 
 def frog_in_the_pan(close: pd.DataFrame, window: int = 252, skip: int = 21) -> pd.DataFrame:
     """Information discreteness, ID (Da, Gurun & Warachka 2014, eq. 1).

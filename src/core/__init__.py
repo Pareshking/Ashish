@@ -1,3 +1,3 @@
 """
-Core module for NSE Momentum Dashboard.
+Core module for the US Momentum Terminal.
 """

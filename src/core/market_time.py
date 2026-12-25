@@ -58,11 +58,6 @@ def ny_today() -> date:
     return ny_now().date()
 
 
-# Names the ported engine and pages call (Paresh's were ist_*).
-market_now = ny_now
-market_today = ny_today
-
-
 def is_session(day: date) -> bool:
     """Was (or will) ``day`` be a NYSE trading session?"""
     cal = _calendar()
@@ -72,8 +67,18 @@ def is_session(day: date) -> bool:
     return bool(cal.is_session(ts))
 
 
-def not_a_session(day: date) -> bool:
-    return not is_session(day)
+def is_last_session_of_month(day: date) -> bool:
+    """No session is left in ``day``'s calendar month after ``day``.
+
+    The last calendar day is not the test: January 2026 closed on Friday the
+    30th."""
+    d = pd.Timestamp(day).date()
+    later = d + timedelta(days=1)
+    while later.month == d.month:
+        if is_session(later):
+            return False
+        later += timedelta(days=1)
+    return True
 
 
 def session_close(day: date) -> datetime:
@@ -106,6 +111,8 @@ def trading_days_behind(as_of: date, *, today: date | None = None, horizon: int 
     outside the horizon or in the future. ``as_of`` is never itself discarded,
     so a calendar error can only shorten the count, not hide a real session."""
     days = recent_trading_days(horizon, as_of=today or ny_today(), max_lookback_days=horizon * 2)
+    if days and as_of < days[-1]:
+        return None
     if as_of not in days and as_of <= (today or ny_today()):
         days = sorted(set(days) | {as_of}, reverse=True)
     try:

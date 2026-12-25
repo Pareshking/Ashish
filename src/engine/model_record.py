@@ -33,16 +33,15 @@ def record_sector_map(symbols) -> dict[str, str]:
 
     One source for the live replay and the monthly ledger update, so the two
     cannot cap different groupings. The same labels Actions and the research
-    backtest read: the NSE index file's industry, TradingView mapped onto it
-    for names that have left the index.
+    backtest read: the GICS sector of the S&P lists, and for a name that has
+    left the index the sector it last carried there.
     """
     syms = [str(s) for s in symbols]
     idx = former_members.index_frame()
-    nse = dict(zip(idx["Symbol"].astype(str), idx["Industry"].astype(str)))
-    out = {s: nse[s] for s in syms if s in nse}
-    # industry_for maps TradingView labels for EVERY name it is given, current
-    # members included, so it must only see the names the index file lacks
-    # (as in the research backtest); for 3 of 2026-10's 20 names it disagreed.
+    listed = dict(zip(idx["Symbol"].astype(str), idx["Industry"].astype(str)))
+    out = {s: listed[s] for s in syms if s in listed}
+    # industry_for answers "Other" for a name never on the lists, so it only
+    # sees the names the index file lacks (as in the research backtest).
     out.update(former_members.industry_for([s for s in syms if s not in out]))
     return out
 
@@ -301,14 +300,20 @@ def with_live_month(result: dict) -> dict:
     if isinstance(book_now, pd.DataFrame):
         for r in book_now.to_dict("records"):
             entry = pd.Timestamp(r["Entry Date"]) if pd.notna(r.get("Entry Date")) else None
+            # A stock that has stopped trading is marked at its last price, on
+            # that price's date, and from then on it is cash in all but name.
+            ended = ((result.get("live_meta") or {}).get("price_ended") or {}).get(r["Symbol"])
+            mark = pd.Timestamp(ended) if ended is not None else as_of
             extra.append({
                 "Month": f"🟢 Open (as of {as_of:%d %b %Y})", "Symbol": r["Symbol"],
                 "Entry Date": f"{entry:%d %b %Y}" if entry is not None else "—",
                 "Entry Price": r.get("Entry Price"),
-                "Exit Date": f"Not exited (mark {as_of:%d %b %Y})",
+                "Exit Date": f"Not exited (mark {mark:%d %b %Y})",
                 "Exit Price": r.get("Price Now"), "Return %": r.get("Return %"),
                 "Holding (Days)": r.get("Holding (Days)"),
-                "Reason for Exit": "🟢 Still held", "Status": "Open",
+                "Reason for Exit": "🟢 Still held" + (
+                    f" · no price since {mark:%d %b %Y}, counts as cash" if ended is not None else ""),
+                "Status": "Open",
             })
     result["closed_trades"] = pd.concat([keep, pd.DataFrame(extra)], ignore_index=True)
     return result

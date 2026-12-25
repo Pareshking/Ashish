@@ -1,17 +1,9 @@
-"""The indices a long backtest can be run on, each point in time from 2010.
+"""The indices a long backtest can be run on, each point in time.
 
-Owner, 2026-10-03: a backtest from 2010 on a chosen index -- S&P 500, 100,
-500, S&P 400, S&P 600, Microcap 250 or Total Market -- with size set
-by the index tier (NSE builds them by free-float market cap) and an optional
-traded-value floor; no market-cap cutoff.
-
-data/membership_history.json keeps each index's own timeline under
-``indices`` (nse_index_rebuild/merge_into_history.py); the top level is the
-Total Market copy the live systems read. Nifty 100 is not stored: it is
-S&P 500 plus Nifty Next 50 on every date, which is how NSE defines it.
-
-An index cannot be chosen for a month before its timeline begins (Midcap and
-Smallcap from Apr 2016, Microcap from Sep 2021, Total Market from Oct 2021).
+data/membership_history.json keeps the S&P 500, 400 and 600 timelines under
+``indices``; the top level is the combined S&P 1500. The S&P 500's begins at
+the Dec 2009 month end, the others' at Dec 2019 (docs/DATA_CORRECTNESS.md). An
+index cannot be chosen for a month before its timeline begins.
 """
 
 from __future__ import annotations
@@ -22,9 +14,7 @@ import pandas as pd
 
 from src.engine.membership import load_history_or_none, members_on  # noqa: F401
 
-# key -> display name. One point-in-time timeline is recorded here, the S&P
-# 1500's (data/membership_history.json, top level); per-index timelines can be
-# added under "indices" (docs/TODO.md B7).
+# key -> display name.
 INDICES: dict[str, str] = {"sp500": "S&P 500", "sp400": "S&P 400", "sp600": "S&P 600", "sp1500": "S&P 1500"}
 DEFAULT_INDEX = "sp500"
 
@@ -35,9 +25,7 @@ def _stored(full: dict[str, Any], key: str) -> dict[str, Any] | None:
         return None
     baseline = dict(sub["baseline"])
     # A list that starts on the 1st (2010-01-01, 2016-04-01) also answers for the
-    # month-end close before it: that close signals the first month's book, and
-    # NSE announces index changes about four weeks before they take effect, so
-    # the list was public on the signal date.
+    # month-end close before it: that close signals the first month's book.
     start = pd.Timestamp(baseline["date"])
     if start.day == 1:
         baseline["date"] = (start - pd.Timedelta(days=1)).date().isoformat()
@@ -77,7 +65,7 @@ def ever_members(history: dict[str, Any] | None) -> set[str]:
 
 
 def all_ever_members(full: dict[str, Any] | None = None) -> set[str]:
-    """Every symbol any index (and the top-level Total Market copy) ever listed."""
+    """Every symbol any index (and the top-level S&P 1500 copy) ever listed."""
     full = full if full is not None else load_history_or_none()
     if not full:
         return set()

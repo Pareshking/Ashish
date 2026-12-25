@@ -29,6 +29,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, ROOT)
 
 from scripts.research_prereg import traded_value  # noqa: E402
+from scripts.update_shadow_s2 import settle  # noqa: E402
 from src.engine import systems  # noqa: E402
 from src.engine.backtester import run_backtest  # noqa: E402
 from src.engine.extra_universe import SYSTEM_750  # noqa: E402
@@ -89,12 +90,8 @@ def main() -> int:
             return 1
         row = {"f2_book": round(float(book.loc[p]), 6), "live_book": rec["months"][key]["strategy"],
                "benchmark": rec["months"][key]["benchmark"], "replayed": key < LIVE_FROM}
-        prev = (old.get("months") or {}).get(key)
-        if prev and abs(prev.get("f2_book", 0) - row["f2_book"]) > 5e-4:
-            out["log"].append({"on": struck, "month": key, "previous": prev["f2_book"],
-                               "new": row["f2_book"], "reason": "replay changed"})
-        row["recorded_on"] = prev.get("recorded_on", struck) if prev else struck
-        out["months"][key] = row
+        out["months"][key] = settle(key, row, (old.get("months") or {}).get(key), out["log"], struck,
+                                    figure="f2_book", record="live_book")
     tot = lambda f: math.prod(1 + r[f] for r in out["months"].values()) - 1  # noqa: E731
     out["totals"] = {k: round(tot(k), 6) for k in ("live_book", "f2_book", "benchmark")}
     with open(OUT, "w") as fh:

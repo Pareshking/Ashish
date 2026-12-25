@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 
 import pandas as pd
 
+from src.loaders import delistings
 from src.loaders import price_store as ps
 
 RANKING_YEARS = 3
@@ -100,6 +101,7 @@ def load(symbols, *, start: str | None = None, prices_dir: str = ps.PRICES_DIR) 
     deep_close = ps.read_wide(["Close"], prices_dir, start=DEEP_START, symbols=deep_syms)["Close"]
     if deep_close.empty:
         return None, None
+    deep_close = delistings.apply(deep_close)
     deep_adj = ps.adjusted_close(deep_close, actions)
 
     last = deep_close.index[-1]
@@ -112,7 +114,8 @@ def load(symbols, *, start: str | None = None, prices_dir: str = ps.PRICES_DIR) 
         return recent[col].reindex(index=close.index, columns=close.columns)
 
     frames = PriceFrames(
-        adj_close=deep_adj.loc[deep_adj.index >= cut],
+        # The ranked stocks only: former members in here were scored beside them.
+        adj_close=deep_adj.loc[deep_adj.index >= cut, close.columns],
         close=close,
         high=_w("High"),
         low=_w("Low"),
@@ -122,14 +125,16 @@ def load(symbols, *, start: str | None = None, prices_dir: str = ps.PRICES_DIR) 
         return None, None
     last_rows = close.apply(lambda c: c.last_valid_index())
     cutoff = close.index[-(LAST_LAG + 1)] if len(close) > LAST_LAG else close.index[0]
-    stale = sorted(last_rows[last_rows < cutoff].index)
+    # At once for a stock whose delisting is on record, not after five sessions.
+    gone = delistings.closed_by(close.index[-1])
+    stale = sorted(s for s in close.columns if s in gone or last_rows[s] < cutoff)
     if stale:
         keep = [c for c in close.columns if c not in set(stale)]
         for name in ("adj_close", "close", "high", "low", "volume"):
             setattr(frames, name, getattr(frames, name)[keep])
         # The deep history keeps them: they were members while it ran, and
         # dropping them would add survivorship bias to the backtest.
-        frames.notes.append("not ranked, no price for 5+ sessions: " + " ".join(
+        frames.notes.append("not ranked, delisted or no price for 5+ sessions: " + " ".join(
             f"{s} (last {last_rows[s].date()})" for s in stale))
     missing = sorted(set(symbols) - set(close.columns))
     if missing:

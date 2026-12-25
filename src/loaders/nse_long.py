@@ -11,6 +11,7 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
+from src.loaders import delistings
 from src.loaders import price_store as ps
 
 START = "2008-01-01"
@@ -19,6 +20,7 @@ START = "2008-01-01"
 @st.cache_resource(show_spinner=False, ttl=3600, max_entries=1)
 def _closes(revision: str) -> pd.DataFrame:
     close = ps.read_wide(["Close"], start=START)["Close"]
+    close = delistings.apply(close)
     return ps.adjusted_close(close, ps.read_actions())
 
 

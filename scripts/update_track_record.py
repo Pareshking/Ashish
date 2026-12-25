@@ -134,6 +134,7 @@ def main(argv=None) -> int:
             "on": struck, "months": added, "note": args.note,
             "previous_values": {k: before[k]["strategy"] for k in added if k in before}})
     ledger["price_basis"] = TRACK_RECORD_CONFIG["prices"]
+    ledger["benchmark"] = TRACK_RECORD_CONFIG["benchmark"]
     print(f"→ as of {as_of:%Y-%m-%d}: {len(before)} months on file, {len(added)} added, {len(skipped)} kept")
     for key in added:
         e = ledger["months"][key]

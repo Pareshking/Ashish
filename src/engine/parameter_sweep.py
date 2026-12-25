@@ -32,6 +32,7 @@ import numpy as np
 import pandas as pd
 
 from src.engine.membership import load_history_or_none
+from src.engine.pipeline import price_fingerprint
 from src.engine.backtester import (
     DEFAULT_BACKTEST_MONTHS,
     completed_month_window,
@@ -87,14 +88,9 @@ def _prices_fingerprint(df: pd.DataFrame) -> str:
     test suite caught: a sweep over a 60-session frame returned the cached
     results of an earlier sweep over a 760-session one.
     """
-    try:
-        last = pd.Timestamp(df.index[-1]).date().isoformat() if len(df.index) else "empty"
-        first = pd.Timestamp(df.index[0]).date().isoformat() if len(df.index) else "empty"
-    except Exception:
-        first = last = "unknown"
-    cols = ",".join(str(c) for c in list(df.columns)[:50])
-    raw = f"{first}|{last}|{df.shape[0]}x{df.shape[1]}|{cols}"
-    return hashlib.md5(raw.encode()).hexdigest()[:12]
+    # The values too: a restated history has the same dates, shape and names, and
+    # used to be served the earlier frame's results for as long as they were cached.
+    return price_fingerprint(df)
 
 
 def _grid(space: dict[str, Sequence[Any]]) -> list[dict[str, Any]]:
@@ -354,10 +350,10 @@ def run_parameter_sweep(
 
     The window, universe, floor and corporate actions must be the page's own
     (TODO S74, 9 Oct 2026). The Backtest page used to pass none of them, so a
-    sweep on "History from 2010" scored the last 6 months against the Nifty
-    750's membership with no floor: on the S&P 500 history the base run read
+    sweep on "History from 2010" scored the last 6 months against the wrong
+    index's membership with no floor: on the long history the base run read
     Sharpe 4.74 over Apr-Sep 2026 against the page's 0.68 over 2010-2026.
-    `_membership` None keeps the old default (the 750 timeline) for scripts.
+    `_membership` None reads the top-level timeline, the S&P 1500's.
 
     `space` maps names from SWEEPABLE to the values to try. `base` supplies the
     parameters held fixed. Returns every result, not only the winner.
@@ -385,10 +381,11 @@ def run_parameter_sweep(
     # Identify the data AND the fixed parameters, so a sweep cannot be served
     # another sweep's memoised backtests.
     fingerprint = _prices_fingerprint(_adj_close)
+    bench = None if _benchmark_close is None else _benchmark_close.to_frame()
     base_key = hashlib.md5(
         f"{sorted((k, str(v)) for k, v in fixed.items())}|{backtest_months}"
         f"|floor={liquidity_floor_cr}|members={_membership_key(_membership)}"
-        f"|actions={len(_actions or [])}".encode()
+        f"|actions={sorted(map(repr, _actions or []))}|bench={price_fingerprint(bench)}".encode()
     ).hexdigest()[:8]
     grid_kwargs = dict(
         fixed=fixed,

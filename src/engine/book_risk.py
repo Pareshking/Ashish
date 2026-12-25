@@ -7,9 +7,8 @@ the holdings nearest a rule; this describes the whole book's exposure.
   the last 126 sessions, against the S&P 500's daily returns. Standard
   definitions (beta = covariance / the index's variance), annualised with
   sqrt(252).
-- Size tilt: each holding's weight by its NSE index tier on the latest lists
-  in data/indices (Nifty 100 = S&P 500 + Next 50, S&P 400, S&P 600,
-  Microcap 250); a holding in none of them is "outside".
+- Size tilt: each holding's weight by its S&P index (500, 400 or 600) on
+  today's list, data/universe.csv; a holding in none of them is "outside".
 - Drawdown: the live record's equity curve, now and worst since it began,
   beside the S&P 500's over the same dates.
 - Days to exit: a position's value at the model book's capital, divided by
@@ -19,7 +18,9 @@ the holdings nearest a rule; this describes the whole book's exposure.
   the page says so.
 
 Data checks, not silent drops: a holding with fewer than MIN_SESSIONS of
-returns in the window, or no traded value, is named in `gaps`.
+returns in the window, or no traded value, is named in `gaps`. So is one that
+has stopped trading (bought out, delisted): its money is cash until the next
+rebalance, so it counts as cash and not as a stock.
 """
 
 from __future__ import annotations
@@ -31,12 +32,12 @@ import numpy as np
 import pandas as pd
 
 from src.core.config import MODEL_BOOK_CAPITAL
+from src.engine.backtester import price_ended
 
 WINDOW = 126
 MIN_SESSIONS = 60
 PARTICIPATION = 0.10
 VALUE_WINDOW = 20
-CRORE = 1e6  # $ millions (Paresh: ₹ crore)
 UNIVERSE_FILE = Path(__file__).resolve().parents[2] / "data" / "universe.csv"
 INDEX_DIR = UNIVERSE_FILE.parent
 # Size tiers are the three S&P indices: large (500), mid (400), small (600).
@@ -100,6 +101,12 @@ def book_risk(weights: pd.Series, prices: pd.DataFrame, bench: pd.Series | None,
         w = w / total
         cash = 0.0
     gaps: list[str] = []
+    ended = {s: d for s in w.index if (d := price_ended(prices, s, len(prices) - 1)) is not None}
+    if ended:
+        gaps.append("no longer trading, counted as cash: "
+                    + ", ".join(f"{s} (last price {d:%-d %b %Y})" for s, d in ended.items()))
+        cash += float(w[list(ended)].sum())
+        w = w.drop(list(ended))
     px = prices.reindex(columns=w.index)
     rets = px.pct_change(fill_method=None).iloc[-WINDOW:]
     short = [s for s in w.index if rets[s].notna().sum() < MIN_SESSIONS]

@@ -1,5 +1,5 @@
 """
-Structured logger for NSE Momentum Dashboard.
+Structured logger for the US Momentum Terminal.
 Standardized timestamped format for high-throughput quantitative pipelines.
 """
 
@@ -10,7 +10,7 @@ import sys
 
 
 def setup_logger(
-    name: str = "nse_momentum", level: int = logging.INFO
+    name: str = "us_momentum", level: int = logging.INFO
 ) -> logging.Logger:
     """Configures and returns a thread-safe structured logger."""
     logger = logging.getLogger(name)

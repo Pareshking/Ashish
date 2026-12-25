@@ -13,7 +13,7 @@ out to Yahoo mid-calculation), and none paid for the surface area it cost.
 
 from __future__ import annotations
 
-from typing import Any, Sequence
+from typing import Sequence
 
 import numpy as np
 import pandas as pd
@@ -25,6 +25,7 @@ from src.core.config import (
 )
 from src.core.tickers import normalise_symbol
 from src.core.logger import logger
+from src.engine.filters import pinned_by_deal
 from src.engine.calendar_momentum import (
     _calendar_period_metrics,
     calendar_start_positions,
@@ -277,15 +278,12 @@ class MomentumEngine:
         close_src = (close_prices_df if close_prices_df is not None else self.close).copy()
         # The 52-week and all-time high gates read the DAY CLOSE, not the
         # intraday high (owner, 10 Nov 2026: "Must be day close value").
-        # The backtester and rank_history always measured the high from
-        # adjusted closes (backtester._rolling_high_at, rank_history), so the
-        # screener's intraday high made its gate strictly harder: a name the
-        # backtest would buy could sit "below its 52-week high" here only
-        # because the comparison used a spike the close never reached
-        # (duplicate audit, 10 Nov 2026). One rule, and it is the checkable one.
-        high_src = close_src.copy()
+        # The 50D EMA and 52-week gates read closes WITH dividends, as the book's
+        # do (owner, 25 Dec 2026: one basis everywhere; before, 239 stocks
+        # qualified here and 247 there). The latest close is the same on both.
+        # The all-time high reads the closes as quoted.
         close_src.columns = [normalise_symbol(c) for c in close_src.columns]
-        high_src.columns = [normalise_symbol(c) for c in high_src.columns]
+        high_src = self.prices.reindex(index=close_src.index, columns=close_src.columns)
 
         valid_close_idx = close_src.dropna(how="all").index
         if not valid_close_idx.empty:
@@ -293,12 +291,13 @@ class MomentumEngine:
             high_src = high_src.loc[: valid_close_idx[-1]]
 
         latest_close = close_src.iloc[-1]
-        ema_50 = close_src.ewm(span=50, min_periods=30).mean().iloc[-1]
+        latest_adj = high_src.iloc[-1]
+        ema_50 = high_src.ewm(span=50, min_periods=30).mean().iloc[-1]
 
         # Vectorized EMA signals (avoids per-symbol Python lambdas)
-        both_valid = ema_50.notna() & latest_close.notna()
-        above_ema_s = (latest_close > ema_50).where(both_valid, False)
-        pct_ema_s = ((latest_close - ema_50) / ema_50.replace(0, np.nan) * 100).where(
+        both_valid = ema_50.notna() & latest_adj.notna()
+        above_ema_s = (latest_adj > ema_50).where(both_valid, False)
+        pct_ema_s = ((latest_adj - ema_50) / ema_50.replace(0, np.nan) * 100).where(
             both_valid & (ema_50 > 0), np.nan
         )
 
@@ -323,7 +322,7 @@ class MomentumEngine:
         high_52w_date_str = high_52w_date_s.reindex(high_52w.index).map(
             lambda d: str(pd.Timestamp(d).date()) if pd.notna(d) else ""
         )
-        pct_high = ((latest_close - high_52w) / high_52w.replace(0, np.nan)) * 100
+        pct_high = ((latest_adj - high_52w) / high_52w.replace(0, np.nan)) * 100
         # NaN -> False, so a stock without enough history fails the gate rather
         # than passing it on a high computed from a fortnight.
         near_high_s = pct_high.map(lambda x: x >= -20.0 if pd.notna(x) else False)
@@ -337,7 +336,7 @@ class MomentumEngine:
         snapshot_ath = trustworthy_ath(
             ath_series(), ath_date_series(), self.corporate_actions
         )
-        window_ath = high_src.max()
+        window_ath = close_src.max()
         if not snapshot_ath.empty:
             ath = pd.concat(
                 [snapshot_ath.reindex(window_ath.index), window_ath], axis=1
@@ -444,6 +443,7 @@ class MomentumEngine:
                 "ATH": ath,
                 "% ATH": pct_ath,
                 "At ATH": at_ath_s,
+                "Deal Pinned": pinned_by_deal(high_src).iloc[-1],
                 "ATH Source": ath_source,
                 "ATH Date": ath_date_str,
                 **period_cols,
@@ -497,7 +497,7 @@ class MomentumEngine:
             "universe": int(len(rank_df)),
             # Distinguishes a symbol-namespace mismatch from thin history. If
             # this is 0 while price columns exist, the price frame is keyed
-            # differently from the universe (e.g. "RELIANCE.NS" vs "RELIANCE")
+            # differently from the universe (e.g. "BRK.B" vs "BRK-B")
             # and every Score maps to NaN no matter how good the data is.
             "price_columns": int(len(price_symbols)),
             "symbols_matching_prices": int(len(universe_symbols & price_symbols)),
@@ -613,52 +613,3 @@ class MomentumEngine:
         )
 
         return rank_df.sort_values("Rank").reset_index(drop=True)
-
-    # ── Industry Rankings ────────────────────────────────────────────────────
-    def get_industry_rankings(
-        self,
-        rank_df: pd.DataFrame,
-        industry_col: str = "Industry",
-    ) -> pd.DataFrame:
-        """Aggregates stock ranks into institutional industry rankings."""
-        if industry_col not in rank_df.columns:
-            return pd.DataFrame()
-
-        groups = rank_df.groupby(industry_col)
-        rows: list[dict[str, Any]] = []
-        for ind_name, grp in groups:
-            if len(grp) < 2 or not ind_name or str(ind_name).strip() in ("", "nan"):
-                continue
-            sorted_g = grp.sort_values("Rank")
-            top_syms = sorted_g["Symbol"].tolist()
-            rows.append(
-                {
-                    "Industry": ind_name,
-                    "Stocks": len(grp),
-                    "Avg Score": grp["Score"].mean() if "Score" in grp.columns else 0.0,
-                    "3M Return": (
-                        grp["3M Return"].median() if "3M Return" in grp.columns else 0.0
-                    ),
-                    "6M Return": (
-                        grp["6M Return"].median() if "6M Return" in grp.columns else 0.0
-                    ),
-                    "Top 1": top_syms[0] if len(top_syms) > 0 else "—",
-                    "Top 2": top_syms[1] if len(top_syms) > 1 else "—",
-                    "Top 3": top_syms[2] if len(top_syms) > 2 else "—",
-                    "Top 4": top_syms[3] if len(top_syms) > 3 else "—",
-                    "Top 5": top_syms[4] if len(top_syms) > 4 else "—",
-                }
-            )
-
-        ind_df = pd.DataFrame(rows)
-        if ind_df.empty:
-            return ind_df
-        ind_df["Rank"] = (
-            ind_df["Avg Score"].rank(ascending=False, method="min").astype(int)
-        )
-        return (
-            ind_df.sort_values("Rank")
-            .drop(columns=["Avg Score"])
-            .reset_index(drop=True)
-        )
-

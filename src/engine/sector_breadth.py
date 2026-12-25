@@ -6,7 +6,8 @@ Two readings per sector, a month apart:
 
 - x: the sector's 1-month return less the S&P 500's over the same closes.
   The sector return is the equal-weighted mean of its stocks' price returns
-  (adjusted closes), not an NSE sector index: we hold no sector index series,
+  (dividend-adjusted closes, as the benchmark's), not a sector index: we hold no
+  sector index series,
   and an equal weight shows the breadth an index can hide.
 - y: the share of its stocks above their N-day EMA, out of the stocks that have
   both a close and an EMA that day (a stock with no print is not "below").
@@ -63,7 +64,7 @@ def sector_leadership(
     """One row per sector: where it is today and where it was a month ago.
 
     prices: adjusted closes, dates x symbols. groups: symbol -> sector.
-    bench: S&P 500 closes by date (read as of each session, so a benchmark a
+    bench: S&P 500 closes with dividends, by date (read as of each session, so a benchmark a
     day ahead of the prices does not matter).
     """
     cols = ["Sector", "Stocks", "Then", "Now", "x_then", "x_now", "y_then", "y_now",

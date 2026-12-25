@@ -1,7 +1,7 @@
 """Pure symbol-universe reconciliation for ranking diagnostics.
 
 This module deliberately knows nothing about price data or ranking methodology.
-It compares canonical NSE symbols only and drops non-tradeable rows (DUMMY and
+It compares canonical symbols only and drops non-tradeable rows (DUMMY and
 NaN placeholders) by the universe loader's own rule, is_tradeable_symbol. It is used diagnostically when a published
 ranking is rejected so the operator can see the exact missing/extra names.
 """
@@ -31,7 +31,7 @@ def reconcile_symbols(
 ) -> dict[str, object]:
     """Return set/count differences between expected and published symbols.
 
-    No ticker aliasing is performed: HEGAM stays HEGAM, and a suffixed or
+    No ticker aliasing is performed: BRK-B stays BRK-B, and a suffixed or
     otherwise different symbol remains different. DUMMY symbols are ignored
     before comparison.
     """
