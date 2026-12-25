@@ -25,6 +25,7 @@ from src.core.config import (
 )
 from src.core.tickers import normalise_symbol
 from src.core.logger import logger
+from src.engine.filters import pinned_by_deal
 from src.engine.calendar_momentum import (
     _calendar_period_metrics,
     calendar_start_positions,
@@ -277,15 +278,12 @@ class MomentumEngine:
         close_src = (close_prices_df if close_prices_df is not None else self.close).copy()
         # The 52-week and all-time high gates read the DAY CLOSE, not the
         # intraday high (owner, 10 Nov 2026: "Must be day close value").
-        # These are split-adjusted closes, dividends NOT added back, as quoted.
-        # The backtester and rank_history apply the same two gates to closes
-        # with dividends, so the two can differ: on 24 Dec 2026, 239 stocks
-        # qualified here and 247 there (none of the 8 in the top 40).
-        # The ATH below is still the higher of the store's INTRADAY highs
-        # (data/all_time_highs.csv) and these closes.
-        high_src = close_src.copy()
+        # The 50D EMA and 52-week gates read closes WITH dividends, as the book's
+        # do (owner, 25 Dec 2026: one basis everywhere; before, 239 stocks
+        # qualified here and 247 there). The latest close is the same on both.
+        # The all-time high reads the closes as quoted.
         close_src.columns = [normalise_symbol(c) for c in close_src.columns]
-        high_src.columns = [normalise_symbol(c) for c in high_src.columns]
+        high_src = self.prices.reindex(index=close_src.index, columns=close_src.columns)
 
         valid_close_idx = close_src.dropna(how="all").index
         if not valid_close_idx.empty:
@@ -293,12 +291,13 @@ class MomentumEngine:
             high_src = high_src.loc[: valid_close_idx[-1]]
 
         latest_close = close_src.iloc[-1]
-        ema_50 = close_src.ewm(span=50, min_periods=30).mean().iloc[-1]
+        latest_adj = high_src.iloc[-1]
+        ema_50 = high_src.ewm(span=50, min_periods=30).mean().iloc[-1]
 
         # Vectorized EMA signals (avoids per-symbol Python lambdas)
-        both_valid = ema_50.notna() & latest_close.notna()
-        above_ema_s = (latest_close > ema_50).where(both_valid, False)
-        pct_ema_s = ((latest_close - ema_50) / ema_50.replace(0, np.nan) * 100).where(
+        both_valid = ema_50.notna() & latest_adj.notna()
+        above_ema_s = (latest_adj > ema_50).where(both_valid, False)
+        pct_ema_s = ((latest_adj - ema_50) / ema_50.replace(0, np.nan) * 100).where(
             both_valid & (ema_50 > 0), np.nan
         )
 
@@ -323,7 +322,7 @@ class MomentumEngine:
         high_52w_date_str = high_52w_date_s.reindex(high_52w.index).map(
             lambda d: str(pd.Timestamp(d).date()) if pd.notna(d) else ""
         )
-        pct_high = ((latest_close - high_52w) / high_52w.replace(0, np.nan)) * 100
+        pct_high = ((latest_adj - high_52w) / high_52w.replace(0, np.nan)) * 100
         # NaN -> False, so a stock without enough history fails the gate rather
         # than passing it on a high computed from a fortnight.
         near_high_s = pct_high.map(lambda x: x >= -20.0 if pd.notna(x) else False)
@@ -337,7 +336,7 @@ class MomentumEngine:
         snapshot_ath = trustworthy_ath(
             ath_series(), ath_date_series(), self.corporate_actions
         )
-        window_ath = high_src.max()
+        window_ath = close_src.max()
         if not snapshot_ath.empty:
             ath = pd.concat(
                 [snapshot_ath.reindex(window_ath.index), window_ath], axis=1
@@ -444,6 +443,7 @@ class MomentumEngine:
                 "ATH": ath,
                 "% ATH": pct_ath,
                 "At ATH": at_ath_s,
+                "Deal Pinned": pinned_by_deal(high_src).iloc[-1],
                 "ATH Source": ath_source,
                 "ATH Date": ath_date_str,
                 **period_cols,
