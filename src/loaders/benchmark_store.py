@@ -2,7 +2,9 @@
 
 Columns: SPY_TR (the benchmark: the S&P 500 with dividends), SPY, SPTM and
 SPTM_TR (the S&P 1500 ETF, close and dividend-adjusted), ^GSPC, ^SP400, ^SP600
-(S&P price indices, for size leadership).
+(S&P price indices, for size leadership), IJH_TR and IJR_TR (the S&P 400 and 600
+with dividends: their iShares ETFs, dividend-adjusted, so after the funds' fees;
+a session Yahoo has not posted yet carries the price index's move).
 """
 
 from __future__ import annotations

@@ -61,6 +61,12 @@ BENCHMARK_FILE = os.path.join(ROOT, "data", "benchmarks.csv")
 # SPY: the S&P 500 benchmark (dividend-adjusted as SPY_TR); SPTM: the S&P 1500
 # ETF (Yahoo's ^SP1500 has no history); the three S&P price indices.
 BENCHMARKS = ["SPY", "SPTM", "^GSPC", "^SP400", "^SP600"]
+# The S&P 400 and 600 with dividends: Yahoo's ^SP400TR and ^SP600TR have one value
+# each (25 Dec 2026), so their ETFs, stored dividend-adjusted only (IJH_TR,
+# IJR_TR), and the price index that stands in for a session an ETF lacks.
+SIZE_FUNDS = {"IJH": "^SP400", "IJR": "^SP600"}
+TOTAL_RETURN = ["SPTM", "SPY", *SIZE_FUNDS]
+TR_NOISE = 0.0003              # Yahoo's adjusted closes differ by up to 0.0002 between two answers
 
 
 def log(msg: str) -> None:
@@ -331,7 +337,7 @@ def gap_start(stored: pd.DataFrame, target) -> dict[str, pd.Timestamp]:
 def merge_benchmarks(old: pd.DataFrame, new: pd.DataFrame) -> pd.DataFrame:
     """``new`` over the committed file, never losing a column or a session Yahoo
     left out tonight. A dividend-adjusted column (_TR) is restated as a whole at
-    each dividend, so it is taken whole or, with a session missing, not at all."""
+    each dividend, so a stored session is put back by its return, not its level."""
     if old.empty:
         return new
     out = {}
@@ -339,12 +345,37 @@ def merge_benchmarks(old: pd.DataFrame, new: pd.DataFrame) -> pd.DataFrame:
         n = new[c].dropna() if c in new else pd.Series(dtype=float)
         o = old[c].dropna() if c in old else pd.Series(dtype=float)
         if c.endswith("_TR"):
-            out[c] = n if o.index.isin(n.index).all() else o
+            same = o.index.intersection(n.index)
+            if len(same) and (n[same] - o[same]).abs().max() <= TR_NOISE:
+                n = o.combine_first(n)
+            elif n.empty or len(o) and o.index[0] < n.index[0]:
+                n = o
+            for d in o.index.difference(n.index):
+                p = n.index[n.index < d][-1]
+                n = pd.concat([n, pd.Series([round(n[p] * o[d] / o[p], 4)], index=[d])]).sort_index() if p in o.index else n
+            out[c] = n
         else:
             out[c] = n.combine_first(o)
         if len(o) and not o.index.isin(n.index).all():
             log(f"::warning::benchmarks: Yahoo left out {int((~o.index.isin(n.index)).sum())} stored session(s) of {c}; kept")
     return pd.DataFrame(out)
+
+
+def extend_size_funds(w: pd.DataFrame) -> pd.DataFrame:
+    """IJH_TR and IJR_TR carried to the newest session by the move of the price
+    index they follow. On 25 Dec 2026 Yahoo's ended on the 23rd while SPY had the
+    24th. Off by any dividend that day; the next run takes Yahoo's own."""
+    for fund, index in SIZE_FUNDS.items():
+        c = f"{fund}_TR"
+        if c not in w or index not in w or w[c].last_valid_index() is None:
+            continue
+        last = w[c].last_valid_index()
+        later = w.loc[w.index > last, index].dropna()
+        if later.empty or pd.isna(w.at[last, index]):
+            continue
+        w.loc[later.index, c] = (w.at[last, c] * later / w.at[last, index]).round(4)
+        log(f"{c}: no close after {last.date()}; {', '.join(str(d.date()) for d in later.index)} from {index}'s move")
+    return w
 
 
 def read_benchmarks() -> pd.DataFrame:
@@ -357,14 +388,15 @@ def sync_benchmarks(target) -> None:
     """Failure here is a warning: the prices are already written and must still
     be committed. The next run asks again (``benchmarks_current``)."""
     try:
-        raw = _download(BENCHMARKS, START)
-        p = settled_only(to_long(raw)[0], target)
-        w = ps.wide(p, "Close")
-        adj = raw["Adj Close"]             # total return, for the two ETFs
+        raw = _download([*BENCHMARKS, *SIZE_FUNDS], START)
+        w = ps.wide(settled_only(to_long(raw)[0], target), "Close").drop(columns=list(SIZE_FUNDS), errors="ignore")
+        w = w.round(4).astype(str).astype(float)    # float32 7378.44 is 7378.43994 as a float64
+        adj = raw["Adj Close"]             # with dividends, for the ETFs
         adj.index = pd.to_datetime(adj.index).tz_localize(None)
-        w["SPTM_TR"] = adj["SPTM"].reindex(w.index)
-        w["SPY_TR"] = adj["SPY"].reindex(w.index)
+        for s in TOTAL_RETURN:
+            w[f"{s}_TR"] = adj[s].reindex(w.index)
         w = merge_benchmarks(read_benchmarks(), w.round(4)).sort_index().rename_axis("Date")
+        w = extend_size_funds(w)
     except Exception as exc:  # noqa: BLE001 - Yahoo's faults come in many types
         log(f"::warning::benchmarks not refreshed ({type(exc).__name__}: {exc}); the committed file stands")
         return

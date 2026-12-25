@@ -228,7 +228,9 @@ def test_benchmarks_keep_what_yahoo_leaves_out(monkeypatch, tmp_path):
     new = pd.DataFrame({"SPY": [1.0, 2.0], "SPY_TR": [0.8, 2.0]}, index=d[:2])
     out = sp.merge_benchmarks(old, new)
     assert out["SPY"].tolist() == [1.0, 2.0, 3.0] and out["^GSPC"].tolist() == [10.0, 20.0, 30.0]
-    assert out["SPY_TR"].tolist() == [0.9, 1.9, 3.0]           # not half one basis, half the other
+    assert out["SPY_TR"].tolist() == [0.8, 2.0, round(2.0 * 3.0 / 1.9, 4)]     # its return, on the new basis
+    noise = pd.DataFrame({"SPY_TR": [0.9002, 1.9, 3.0, 3.1]}, index=[*d, pd.Timestamp("2026-12-28")])
+    assert sp.merge_benchmarks(old, noise)["SPY_TR"].tolist() == [0.9, 1.9, 3.0, 3.1]
     whole = pd.DataFrame({"SPY_TR": [0.8, 1.8, 3.0]}, index=d)
     assert sp.merge_benchmarks(old, whole)["SPY_TR"].tolist() == [0.8, 1.8, 3.0]
 
@@ -242,6 +244,15 @@ def test_benchmarks_keep_what_yahoo_leaves_out(monkeypatch, tmp_path):
     sp.sync_benchmarks(d[-1].date())                           # a warning, not a stop
     assert f.read_text().endswith("2026-12-24,3.0\n")
     assert sp.benchmarks_current(d[-1].date()) and not sp.benchmarks_current(pd.Timestamp("2026-12-28").date())
+
+
+def test_a_size_fund_without_the_newest_session_follows_its_index():
+    d = pd.to_datetime(["2026-12-22", "2026-12-23", "2026-12-24"])
+    w = pd.DataFrame({"^SP400": [100.0, 110.0, 121.0], "^SP600": [10.0, 11.0, 12.0],
+                      "IJH_TR": [50.0, 55.0, None], "IJR_TR": [5.0, 5.5, 6.25]}, index=d)
+    out = sp.extend_size_funds(w)
+    assert out["IJH_TR"].tolist() == [50.0, 55.0, 60.5]
+    assert out["IJR_TR"].tolist() == [5.0, 5.5, 6.25]          # its own close is kept
 
 
 def test_the_workflow_times_find_the_settled_session_in_both_seasons_and_on_a_half_day():
