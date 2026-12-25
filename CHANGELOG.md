@@ -2,6 +2,7 @@
 
 ## Unreleased: takeovers, and the full audit
 
+- The size-weighted book was tested back to December 1996, on every S&P 500 member of the time. It led the live rules by far less than in the last ten years, trailed the S&P 500 from December 2006 to November 2016, and failed one of the conditions set beforehand (docs/MOMENTUM_PREREG.md, stage 12). The live book is unchanged.
 - Portfolio's shadow books show the size-weighted book twice: reset twice a year, as the live book is, and reset every month. The second counts from January 2027. Neither is traded.
 - Seventeen published value, quality and earnings strategies were tested on the S&P 500 since 2012, on the figures companies filed with the SEC as they were known on each date; none beats the live rules by the test set beforehand (docs/MOMENTUM_PREREG.md, stage 11). The live book is unchanged.
 - Sixteen published long-only strategies and their 136 half-and-half pairs were tested on the S&P 500 since 2011; none beats the live rules by the test set beforehand (docs/MOMENTUM_PREREG.md, stage 10). The live book is unchanged.

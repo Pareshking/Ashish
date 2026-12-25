@@ -2169,3 +2169,67 @@ explain more than half of its lead. F2 stays ahead of all 17 (18.3% a year).
 **Known weaknesses, left as registered.** Before tax: a book that trades 17% a year would keep more of its gain than one that
 trades 475%, and no row shows it. Gross profit is known for 66-74% of non-financial members. Rules mostly from memory. Sector labels are
 today's. DuPont to Aug 2017 has no price. S&P 500 only. One sample of 14.7 years, in which a few technology companies led.
+
+## Stage 12: the size-weighted book on the years before it was found (written 25 Dec 2026, before any run)
+
+Owner, 25 Dec 2026: "Let's shift to it if 10 year back test without survivorship biased stocks is showing good track
+record", then "Once 10 year is finished, we should test it for 10 more years".
+
+**The last ten years, already in hand (30 Nov 2016 to 30 Nov 2026, 10 bps, four start dates):** F2 19.45% a year, L 13.18%, S&P 500
+14.61%; worst falls -26% to -38%. 99.9% of member-months are priced; 2.1% have no volume and get the median size.
+Without 2026 (43.8% in F2): 16.9%, 11.4%, 15.2%. Sized by the real market values of stage 11: 17.1%. Without the eight
+largest winners' lines (NVDA, TSLA, AAPL, AMZN, META, MSFT, GOOG, GOOGL): 15.6% against L's 11.9%. F2 was chosen on these
+years, so they cannot confirm it.
+
+**The test.** The same book on December 1996 to November 2016, of which the part to February 2011 has never been looked at with
+F2. Data: github:Johnbrick123/sp500-data, read locally and not committed: every S&P 500 member priced on every day since
+1996, the dead ones from CRSP. Script: `scripts/research_long_history.py`. L, F2 and the S&P 500 (SPY with dividends);
+four start dates; 10 bps, and 50 bps because trading cost far more before 2001.
+
+**The bias to watch.** The dead companies have prices but no volume: 262 of 500 members in December 1996, 101 in November 2006, 19 in
+2010. The engine gives them the median weight, which would shrink the losers in hindsight. So F2 is also run as **F2W**: every such
+name gets twice the largest size, i.e. up to the 15% cap. The truth lies between. A name whose sector is unknown is its
+own group, so the 40% sector cap does not bind on it.
+
+**Decision, fixed now.** The switch is supported if, on December 1996 to February 2011 at 10 bps: F2 is ahead of L and of the S&P 500 on
+average and at three of four start dates at least; F2W is ahead of L; and F2's worst fall is no more than 5
+points deeper than L's. Otherwise the live rules stay and the owner decides with the figures. The same data on
+2011-2026 must first give F2 within 2 points a year of our own store's 16.95%, or the comparison is not used.
+
+**Expected:** F2 ahead in 1996-1999, badly hurt in 2000-2002, and a deeper fall than the index.
+
+### Stage 12 results (25 Dec 2026)
+
+A year, mean of four start dates, and the mean of their worst falls. Costs 10 bps unless said.
+
+| Period | L (live rules) | F2 | F2W (worst case) | S&P 500 |
+|---|---|---|---|---|
+| Unseen: Dec 1996 to Feb 2011 | 7.24% (-46.9%) | 8.47% (-50.1%) | 6.37% (-54.3%) | 5.97% (-55.2%) |
+| The same at 50 bps | 5.13% | 5.99% | 3.90% | 5.97% |
+| Dec 1996 to Nov 2006 | 11.58% | 13.08% | 9.23% | 8.24% |
+| **Dec 2006 to Nov 2016 (asked)** | 5.64% | 5.94% | 6.64% | 6.81% |
+| Dec 1996 to Nov 2016 | 8.54% | 9.42% | 7.91% | 7.52% |
+| The same at 50 bps | 6.45% | 6.98% | 5.47% | 7.52% |
+| Dec 2016 to Oct 2026, this data | 13.99% | 19.91% | 19.91% | 15.09% |
+
+| Condition | Result |
+|---|---|
+| Data agree with our store on 2011-2026 (within 2 points) | Yes: 16.85% against 16.95% |
+| F2 ahead of L and of the S&P 500, on average and at 3 of 4 start dates | Yes: 4 of 4 for both |
+| F2W ahead of L | **No**: 6.37% against 7.24%, behind at all four start dates |
+| F2's worst fall at most 5 points deeper than L's | Yes: 3.2 points |
+
+**Verdict: the switch is not supported; the live rules stay and the owner decides.** F2's lead over L on the unseen years
+is 1.2 points a year against almost 6 since December 2016, was seen in 77% of resampled histories, and rests on how the dead companies
+are sized. In the ten years before the last ten, F2 trailed the index at two of four start dates and on average.
+
+**How much is missing.** Of the names F2 held in 1996-2006, 34% had no volume (28% of the money); in 2006-2011, 10-11%
+(9-10%); since 2011, 1%. F2W puts 81% of the money of 1996-2006 into those names, so it is an extreme and not an
+estimate. The data cannot say where between the two the truth lies.
+
+**Checked:** no book held EHC (2003), SIVB or SBNY (2023) when they left the index with their price stopped; their collapse is therefore
+not hidden. **Not checked:** volumes or sizes of the dead companies from another source; sectors (31-45% of the
+holdings before 2011 have no known sector, so the 40% cap binds less than it would have); tax. F2 resets every month and
+turns over about 545% a year, so in a taxable account most gains are taxed each year as short-term ones.
+
+**Expected and wrong:** the worst fall was shallower than the index's, not deeper.
