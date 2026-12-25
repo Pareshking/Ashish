@@ -54,7 +54,7 @@ def render_watchlist_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame | None 
     with st.container(horizontal=True, key="wl_editbar", vertical_alignment="bottom"):
         st.text_input(
             "Symbols",
-            placeholder="Comma-separated symbols, e.g. RELIANCE, TCS, CUPID, INFY, DIACABS",
+            placeholder="Comma-separated symbols, e.g. AAPL, MSFT, JPM, CAT, LLY",
             key="wl_input_main",
             label_visibility="collapsed",
         )

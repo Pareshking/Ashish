@@ -456,14 +456,18 @@ def _trend_charts(bench: pd.Series, size: dict[str, pd.Series]) -> None:
             _chart_head(f"The S&P 500's last month-end close is {abs(gap):.1f}% "
                         f"{'above' if gap >= 0 else 'below'} its 10-month average",
                         "Month-end closes against the average of the last ten. Above the average the "
-                        "10-month rule reads up. Three years; Yahoo closes, price only.")
+                        "10-month rule reads up. Three years; the SPY fund, dividends included (Yahoo).")
         lw.render([{"height": 300, "series": [
             {"name": "S&P 500, month end", "type": "line", "color": lw.INK, "fmt": "num", "data": _pts(m, since)},
             {"name": "10-month average", "type": "line", "color": lw.GREY, "fmt": "num", "data": _pts(avg, since)},
         ]}], key="q_trend_10m")
     with right:
         rel = {}
+        # Against the S&P 500's own price index: b carries dividends.
+        b = size["S&P 500"].dropna().sort_index() if "S&P 500" in size else b
         for name, s in size.items():
+            if name == "S&P 500":
+                continue
             s = s.dropna()
             start = s.index[-1] - pd.DateOffset(years=1)
             s0 = mq._on_or_before(s.index, start)
@@ -479,7 +483,7 @@ def _trend_charts(bench: pd.Series, size: dict[str, pd.Series]) -> None:
                         f"{worst} worst ({_fmt.signed(last[worst], 1)} pts)",
                         "Each size index divided by the S&P 500, set to 100 a year ago; above 100 it has "
                         "done better. S&P index closes (Yahoo), price only.")
-            colours = [lw.INK, "var(--c-up)", "var(--c-caution)", "var(--c-teal)", "var(--c-violet)"]
+            colours = ["var(--c-up)", "var(--c-caution)", "var(--c-teal)", "var(--c-violet)"]
             lw.render([{"height": 300, "levels": [{"value": 100, "color": lw.GREY, "title": "100"}],
                         "series": [{"name": k, "type": "line", "color": colours[i % len(colours)], "fmt": "num",
                                     "data": _pts(v)} for i, (k, v) in enumerate(rel.items())]}],
@@ -541,7 +545,8 @@ _SECTOR_CSS = """<style>
 .qp-heat table{min-width:900px}
 .qp-heat td{font-size:12.5px;padding:6px 4px;text-align:center}
 .qp-heat th{text-align:center;padding:6px 4px}
-.qp-heat td:first-child,.qp-heat th:first-child{text-align:left;white-space:nowrap;padding-right:10px}
+.qp-heat td:first-child,.qp-heat th:first-child{text-align:left;white-space:nowrap;padding-right:10px;
+  position:sticky;left:0;z-index:1;background:var(--c-white)}
 .qp-heat td.u2{background:var(--c-up_line_2);color:var(--c-ink)}.qp-heat td.u1{background:var(--c-up_tint)}
 .qp-heat td.d1{background:var(--c-down_tint)}.qp-heat td.d2{background:var(--c-down_line_3);color:var(--c-ink)}
 .qp-heat td.mtd{border-left:1px dashed var(--c-rule_strong)}

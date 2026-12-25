@@ -77,8 +77,8 @@ def size_leadership(levels: pd.DataFrame, nifty500: pd.Series) -> SizeLeadership
             continue
         start = idx[pos]
         starts[w] = start
-        r500 = joined.at[end, "bench_tr"] / joined.at[start, "bench_tr"] - 1
-        rows["S&P 1500"][f"{w}M"] = r500
+        rows["S&P 1500"][f"{w}M"] = joined.at[end, "bench_tr"] / joined.at[start, "bench_tr"] - 1
+        r500 = joined.at[end, "sp500"] / joined.at[start, "sp500"] - 1
         for key, name in INDICES:
             r = joined.at[end, key] / joined.at[start, key] - 1
             rows[name][f"{w}M"] = r
