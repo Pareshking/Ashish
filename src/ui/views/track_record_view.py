@@ -284,7 +284,7 @@ def render_record_sections(
             "See Ranks by month for the book and its ranks.",
         )
 
-    # Not Jensen's alpha: a simple difference, price only on both sides.
+    # Not Jensen's alpha: a simple difference, dividends reinvested on both sides.
     beat = stats["beat_rate"]
     n_beat = None if beat is None else round(beat * stats["months"])
     kit.readings([
@@ -294,7 +294,7 @@ def render_record_sections(
         kit.Reading("Since inception", _pct(stats["total_return"]),
                     f"after costs · since {start.strftime('%b %Y')}",
                     _tone(stats["total_return"])),
-        kit.Reading("S&P 500", _pct(stats["bench_return"]), "price index", _tone(stats["bench_return"])),
+        kit.Reading("S&P 500", _pct(stats["bench_return"]), "with dividends (SPY)", _tone(stats["bench_return"])),
         kit.Reading("Ahead of the index", _fmt.pts(stats["alpha"]),
                     (f"{n_beat} of {stats['months']} months beat it" if n_beat is not None else ""),
                     _tone(stats["alpha"])),
@@ -314,16 +314,19 @@ def render_record_sections(
     basis = ledger.get("price_basis")
     _ = basis
     parts.append("Yahoo Finance closes with dividends reinvested, as in the benchmark "
-                 "(SPTM, the S&P 500 ETF, total return)")
+                 "(SPY, the S&P 500 ETF)")
     kit.caption(" · ".join(parts) + ".")
     replayed = sorted(k for k, m in (ledger.get("months") or {}).items() if m.get("replayed"))
     if replayed:
         first, last = pd.Period(replayed[0], freq="M"), pd.Period(replayed[-1], freq="M")
         struck = (ledger["months"][replayed[-1]].get("struck_on") or "")
+        as_it_stood = all(ledger["months"][k].get("universe") == "point_in_time" for k in replayed)
         kit.caption(f"{first.strftime('%b %Y')} to {last.strftime('%b %Y')} were replayed{f' on {struck}' if struck else ''}, "
-                    "not recorded as they happened, and scored on today's S&P 500 list (membership "
-                    "history begins 10 Nov 2026). Stocks added to an index tend to be recent winners, "
-                    "so those months are likely flattered.")
+                    + ("not recorded as they happened. Each was scored on the S&P 500 as it stood at that "
+                       "month-end, but the rules were chosen with those months already known."
+                       if as_it_stood else
+                       "not recorded as they happened, and scored on today's S&P 500 list. Stocks added to "
+                       "an index tend to be recent winners, so those months are likely flattered."))
 
     # How much of this record is EVIDENCE and how much is reconstruction.
     _backfilled = int(stats.get("backfilled", 0) or 0)
@@ -387,7 +390,10 @@ def comparison_frame(
     for year in sorted({p.year for p in periods}, reverse=True):
         year_periods = [p for p in periods if p.year == year]
         for sys_id in SYSTEMS:
-            row = {"SYSTEM": SYSTEM_NAMES[sys_id], "YEAR": str(year)}
+            # One system: its name is the index it picks from, so the book's
+            # returns read as the S&P 500's.
+            name = "Live book" if len(SYSTEMS) == 1 else SYSTEM_NAMES[sys_id]
+            row = {"SYSTEM": name, "YEAR": str(year)}
             start = inception(sys_id)
             months = frozen[sys_id]
             live = live_meta.get(sys_id, {})
@@ -448,7 +454,7 @@ def render_comparison(
         shadow = {}
     table = comparison_frame(ledgers, live_meta, shadow)
     with kit.card(
-        "Three systems, side by side",
+        "The book and the recommendation",
         "tr_compare",
         "monthly returns · latest 12 months",
     ):

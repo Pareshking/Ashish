@@ -158,7 +158,7 @@ def build_portfolio_tracker(
     # For S&P 500, Industry is the canonical NSE industry taxonomy.  The
     # app may also carry TradingView sector/industry fields for other systems,
     # but Portfolio exposure must not silently replace the NSE taxonomy here.
-    out["Sector / Industry"] = mapped("Industry", "—").replace("", np.nan).fillna("—")
+    out["Sector / Industry"] = mapped("Industry", "—").replace(["", "—"], np.nan).fillna("Not in the index now")
     out["Current Rank"] = pd.to_numeric(mapped("Rank"), errors="coerce")
     out["Market Cap ($B)"] = pd.to_numeric(mapped("Market Cap ($B)"), errors="coerce")
 

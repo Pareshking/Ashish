@@ -703,8 +703,11 @@ def load_all_data(indices: list[str], system: str = SYSTEM_750):
                 _idx = pd.DatetimeIndex(adj_close.index)
                 metrics.note("price_frame_last_row", str(_idx[-1].date()))
 
-                _n = int(adj_close.shape[1])
-                _cov = adj_close.notna().sum(axis=1)
+                # Of the stocks this page ranks: the frame also holds former
+                # members, and "600/829" read as 229 missing prices.
+                _live = adj_close[[s for s in symbols if s in adj_close.columns]]
+                _n = len(symbols)
+                _cov = _live.notna().sum(axis=1)
                 _ts = pd.Timestamp(_ranked)
                 if _n and _ts in adj_close.index:
                     metrics.note("price_coverage", f"{int(_cov.loc[_ts])}/{_n}")

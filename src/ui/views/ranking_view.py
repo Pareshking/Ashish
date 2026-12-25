@@ -587,7 +587,7 @@ def render_ranking_view(
     c_export.download_button(
         "Export CSV",
         _rankings_csv(_frame_key(export_df), export_df),
-        f"nse_momentum_rankings_{ny_now():%Y%m%d}.csv",
+        f"us_momentum_rankings_{ny_now():%Y%m%d}.csv",
         "text/csv",
         key="dl_rank_csv",
         icon=":material/download:",

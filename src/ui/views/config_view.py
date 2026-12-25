@@ -17,6 +17,7 @@ from src.ui import formats as _fmt
 from src.engine.liquidity import DEFAULT_FLOOR_CR
 
 from src.core.config import (
+    UNIVERSE_NAME,
     DEFAULT_LOOKBACK_WEIGHTS,
     DEFAULT_SECTOR_CAP,
     DEFAULT_STOCK_CAP,
@@ -67,7 +68,7 @@ def _refused_refresh(wait: float) -> None:
 # index and the section headers, so the two cannot disagree.
 _SECTIONS = [
     ("cfg-universe", "Universe",
-     "Which stocks are ranked: the S&P 500, 400 and 600 lists.", "every page"),
+     "Which stocks are ranked: the S&P 500, unless you add the 400 or 600.", "every page"),
     ("cfg-score", "Momentum score",
      "How much each lookback window counts.",
      "ranks on every page, and the backtest's starting weights"),
@@ -263,7 +264,7 @@ def _section_momentum_signal() -> None:
     shades = ("var(--c-rule)", "var(--c-rule_strong)", "var(--c-muted)", "var(--c-text_2)", "var(--c-ink)")
     segs = "".join(
         f'<span style="width:{w * 100:.2f}%;background:{c};color:{"var(--c-ink)" if i < 2 else "var(--c-white)"}">'
-        f"{html.escape(lbl)} {w:.0%}</span>"
+        f"{html.escape(lbl)}<i class='cfg-wp'>&nbsp;{w:.0%}</i></span>"
         for i, ((lbl, _k, _d), w, c) in enumerate(zip(_WINDOWS, norm_w, shades)) if w > 0
     )
     st.html(
@@ -449,7 +450,7 @@ def _section_data_health(rank_df: pd.DataFrame) -> None:
     # file ships with the repo, so its absence is a real fault.
     cache_data = [
         ("Market Caps", MCAPS_FILE, "Not cached; rebuilt when needed"),
-        ("TV Classification", TV_CLASSIFICATION_FILE, "Missing"),
+        ("Industry list", TV_CLASSIFICATION_FILE, "Missing"),
     ]
     cache_rows = []
     for label, path, absent in cache_data:
@@ -499,13 +500,13 @@ def render_config_view(rank_df: pd.DataFrame) -> None:
     tot = sum(raw_w)
     norm = [w / tot for w in raw_w] if tot > 0 else list(DEFAULT_LOOKBACK_WEIGHTS)
     is_default = all(abs(a - b) < 1e-6 for a, b in zip(norm, DEFAULT_LOOKBACK_WEIGHTS))
-    indices = st.session_state.get("cfg_indices", ["NIFTY TOTAL MARKET"])
+    indices = st.session_state.get("cfg_indices") or [UNIVERSE_NAME]
     system_note = (f" · {SYSTEM_NAMES.get(st.session_state.get('cfg_system'), '')}"
                    if st.session_state.get("cfg_system", SYSTEM_750) != SYSTEM_750 else "")
     # The weights are shown once, by the bar in Momentum score; the count of
     # corporate actions once, in Data health.
     kit.kv_line([
-        ("Universe", (" + ".join(i.title() for i in indices) or "—") + system_note),
+        ("Universe", (" + ".join(indices)) + system_note),
         ("Score weights", "Default" if is_default else "Yours"),
         ("Backtest max per stock · per sector", f"{_risk('cfg_stc')}% · {_risk('cfg_sc')}%"),
         ("Backtest liquidity floor", f"${_risk('cfg_lfv')}M" if _risk("cfg_lf") else "Off"),

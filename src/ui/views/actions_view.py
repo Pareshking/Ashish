@@ -91,6 +91,13 @@ def _day(t: pd.Timestamp, weekday: bool = False) -> str:
     return (f"{t:%a} " if weekday else "") + f"{t:%-d %b}"
 
 
+def last_price(adj_close: pd.DataFrame | None, symbol: str) -> pd.Timestamp | None:
+    """The last session ``symbol`` has a price for."""
+    if adj_close is None or symbol not in adj_close.columns:
+        return None
+    return adj_close[symbol].last_valid_index()
+
+
 def _sessions_between(a: pd.Timestamp, b: pd.Timestamp) -> int:
     """NSE sessions after `a` up to and including `b` (Dussehra, 20 Oct 2026,
     made the weekday count one too many, 13 Oct)."""
@@ -315,8 +322,11 @@ def render_actions_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
                         or f"{n_sess} session{'s' if n_sess != 1 else ''} away · fills {_day(fill, weekday=True)}"),
         ], "Actions")
         if n_unknown:
-            kit.note(f"{n_unknown} holding{'s are' if n_unknown != 1 else ' is'} not ranked; "
-                     "no rule can be checked.")
+            gone = [f"{s} (last price {_day(p)})" if (p := last_price(adj_close, s)) is not None else s
+                    for s in a.loc[a["status"] == UNKNOWN, "Symbol"]]
+            kit.note(f"Not ranked: {', '.join(gone)}.",
+                     "Bought out, or no longer in the index, so no rule can be checked. "
+                     f"The next rebalance replaces {'it' if n_unknown == 1 else 'them'}.")
 
         with kit.card("Sell", "ac_sell"):
             if plan.sells:

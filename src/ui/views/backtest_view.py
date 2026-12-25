@@ -699,8 +699,8 @@ def _backtest_tab(
             _render_yearly_summary(_grid, bench_name)
             _render_calendar_returns(_grid)
             st.caption(
-                "After costs, from the first fill to the last completed month · CY Jan–Dec, "
-                "FY Apr–Mar · Alpha is the strategy's return minus the index's over the same period "
+                "After costs, from the first fill to the last completed month · CY Jan–Dec · "
+                "Alpha is the strategy's return minus the index's over the same period "
                 "(a difference, not compounded)."
             )
 

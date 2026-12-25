@@ -361,7 +361,7 @@ def render_header_kpi_bar(
             <span class="{regime_cls} mkt-regime"><span class="mkt-dot" aria-hidden="true">●</span>S&P 500 {html.escape(dist_text)}{"" if unknown else " its 200D EMA"}</span>
         </div>
         <div class="mkt-item mkt-index">
-            <span class="mkt-label">S&P 500</span>
+            <span class="mkt-label" title="The S&P 500 fund's price; the index itself is about ten times higher">SPY</span>
             <strong>{level_text}</strong>
         </div>
         <div class="mkt-item">

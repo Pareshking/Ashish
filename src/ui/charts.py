@@ -468,7 +468,9 @@ const xs=rows.flatMap(r=>[r.x0,r.x1]);
 // symmetric axis squeeze every other line into the middle.
 const xmin=Math.min(-1,Math.floor(Math.min.apply(null,xs)-0.5)), xmax=Math.max(1,Math.ceil(Math.max.apply(null,xs)+0.5));
 const xspan=xmax-xmin, xtick=xspan>40?10:xspan>20?5:xspan>8?2:1;
-const series=rows.map(r=>({name:r.name,id:r.name,color:col(r),row:r,
+// A name near the right edge goes to the left of its dot: it was cut off.
+const side=r=>r.x1>xmin+0.7*xspan?{align:'right',x:-8}:{align:'left',x:6};
+const series=rows.map(r=>({name:r.name,id:r.name,color:col(r),row:r,dataLabels:side(r),
   data:[{x:r.x0,y:r.y0,marker:{fillColor:'var(--c-white)',lineColor:col(r),lineWidth:1.5,radius:3.5,symbol:'circle'},dataLabels:{enabled:false}},
         {x:r.x1,y:r.y1,marker:{fillColor:col(r),lineColor:'var(--c-white)',lineWidth:1,radius:4.5,symbol:'circle'}}]}));
 function paint(chart){
@@ -481,7 +483,9 @@ function paint(chart){
   const tag=document.getElementById('pin');tag.textContent=focus?'Showing '+focus+' · tap it again to show all':'Tap a sector to pick it out';
 }
 const chart=Highcharts.chart('c',{chart:{type:'scatter',backgroundColor:'transparent',animation:false,spacing:[8,12,4,4],
-  style:{fontFamily:'IBM Plex Sans,system-ui,sans-serif'},zooming:{type:'xy'}},
+  style:{fontFamily:'IBM Plex Sans,system-ui,sans-serif'},
+  // A finger drag scrolls the page; on a phone it zoomed the map instead.
+  zooming:{type:matchMedia('(pointer: coarse)').matches?undefined:'xy'}},
   credits:{enabled:false},accessibility:{enabled:false},title:{text:null},legend:{enabled:false},exporting:{enabled:false},
   xAxis:{min:xmin,max:xmax,tickInterval:xtick,gridLineWidth:0,lineWidth:0,tickLength:0,
     title:{text:months+'-month return vs S&P 500 →',style:{color:'var(--c-muted_2)',fontSize:'11px'}},

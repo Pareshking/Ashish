@@ -292,6 +292,9 @@ def from_high(close: pd.Series, when: pd.Timestamp | None) -> float | None:
     return (float(s.iloc[-1]) / float(s.max()) - 1) * 100
 
 
+LARGE = "S&P 500"   # its name among the size indices
+
+
 def _ten_month_series(close: pd.Series) -> pd.Series:
     """The 10-month rule's reading at each month end, in percent."""
     m = close.dropna().groupby(close.dropna().index.to_period("M")).last()
@@ -325,6 +328,8 @@ def trend_answer(bench: pd.Series, size_closes: dict[str, pd.Series] | None,
                  -5, -15, "within 5% is up, 15% or more below is down", history=_from_high_series(b)),
     ]
     for name, s in (size_closes or {}).items():
+        if name == LARGE:
+            continue   # the S&P 500 has its vote above; its price index voted a second time
         s = s.dropna().sort_index()
         if len(s) < 200:
             continue
@@ -412,17 +417,21 @@ def leaders_answer(prices: pd.DataFrame, industry: pd.Series, bench: pd.Series,
     sectors = pd.DataFrame(rows, columns=["Industry", "Stocks", "rel_6m", "rel_1m", "group"])
     sectors = sectors.sort_values("rel_6m", ascending=False).reset_index(drop=True)
 
-    size = []
+    # Price index against price index: ``bench`` carries dividends, and set beside
+    # it even the S&P 500 "trailed the S&P 500" by half a point in six months.
+    size, large = [], (size_closes or {}).get(LARGE)
+    large = b if large is None else large.dropna().sort_index()
     for name, s in (size_closes or {}).items():
-        size.append((name, _rel(s, b, when, 6), _rel(s, b, when, 1)))
+        size.append((name, _rel(s, large, when, 6), _rel(s, large, when, 1)))
 
     both = sectors[sectors["group"] == "ahead on both"]
     lead_names = both["Industry"].head(3).tolist()
     best_size = max((x for x in size if x[1] is not None), key=lambda x: x[1], default=None)
     bits = []
     if best_size is not None:
-        bits.append(f"{best_size[0]} lead{'s' if not best_size[0].endswith('s') else ''} the sizes over six months "
-                    f"({best_size[1]:+.1f} pts against the S&P 500)".replace("-", "−"))
+        by = "" if best_size[0] == LARGE else f" ({best_size[1]:+.1f} pts against the S&P 500)"
+        bits.append(f"{best_size[0]} lead{'s' if not best_size[0].endswith('s') else ''} the sizes over six months"
+                    + by.replace("-", "−"))
     if len(sectors):
         bits.append(f"{len(both)} of {len(sectors)} industries are ahead over both six months and one month"
                     + (f", led by {', '.join(lead_names)}" if lead_names else ""))

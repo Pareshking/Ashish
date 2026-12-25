@@ -893,6 +893,9 @@ def inject_custom_css() -> None:
             font-size: var(--fs-17) !important; font-weight: 600 !important; letter-spacing: 0 !important; color: var(--c-ink) !important; }
         .cfg-intro p { margin: 0; font-size: var(--fs-13); line-height: 1.55; color: var(--c-text_2); }
         .cfg-wbar-h { font-size: var(--fs-13); color: var(--c-ink); margin-bottom: 8px; }
+        .cfg-wp { font-style: normal; }
+        /* A 10% window is 38px wide on a phone; the line above has the figures. */
+        @media (max-width: 640px) { .cfg-wp { display: none; } }
         .cfg-wbar { display: flex; height: 26px; border-radius: 2px; overflow: hidden; gap: 2px; }
         .cfg-wbar span { display: flex; align-items: center; justify-content: center; font-size: var(--fs-12);
             font-weight: 500; white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
@@ -1306,6 +1309,10 @@ def inject_custom_css() -> None:
         [class*="st-key-btn_rrg_weak_"] button p { color: var(--c-caution) !important; }
         [class*="st-key-btn_rrg_lag_"] button p { color: var(--c-down) !important; }
         [class*="st-key-del_rrg_"] button { background: var(--c-white) !important; border: 1px solid var(--c-rule) !important; }
+        /* At tablet width these buttons shrank until their text broke a letter to
+           a line or read "Sav..." (25 Dec 2026): they keep their width, the row wraps. */
+        .st-key-rrg_selbar > div, .st-key-dl_rank_csv, .st-key-wl_update_btn { flex: none !important; }
+        .st-key-rrg_selbar button p, .st-key-dl_rank_csv button p, .st-key-wl_update_btn button p { white-space: nowrap !important; }
         /* Phone rules come after the base ones so they win at equal specificity. */
         @media (max-width: 760px) {
             .st-key-rrg_frame iframe { height: 600px !important; }
@@ -1623,6 +1630,9 @@ def inject_custom_css() -> None:
             .mkt-strip.pg-strip .ms-v.ms-name { font-size: var(--fs-15) !important; }
         }
 
+        /* Streamlit pulls a paragraph's own bottom margin back by 16px; ours have
+           none, so every notice was cut 16px short under its text. */
+        [data-testid="stAlert"] [data-testid="stMarkdownContainer"] { margin-bottom: 0; }
         .pg-callout {
             border-left: 3px solid var(--c-rule_strong);
             background: var(--c-subtle);

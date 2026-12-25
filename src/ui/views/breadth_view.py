@@ -109,6 +109,10 @@ def render_breadth_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
         kit.empty("Pick at least one moving average", "under Chart settings.")
         return
 
+    # The ranked stocks only, as the evidence above counts them: the frame also
+    # holds former members, and one page said 63% and 60% for the same measure.
+    adj_close = adj_close[[s for s in rank_df["Symbol"] if s in adj_close.columns]]
+
     # Whole-history fingerprint, not last date + shape (an intraday refresh
     # or a restatement kept the old key and served stale breadth).
     ph = price_fingerprint(adj_close)
@@ -128,8 +132,7 @@ def render_breadth_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
                 _participation_chart(breadth_df[_pct_cols], ma_type)
         else:
             rows = []
-            for idx_name in ("S&P 500", "NIFTY NEXT 50", "NIFTY MIDCAP 150",
-                             "NIFTY SMALLCAP 250", "NIFTY MICROCAP 250"):
+            for idx_name in ("S&P 500", "S&P 400", "S&P 600"):
                 # Exact tags, as indices_loader writes them (config.SHORT_FORMS).
                 valid_syms = [s for s in index_members(rank_df, idx_name) if s in adj_close.columns]
                 if not valid_syms:

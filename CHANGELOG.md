@@ -5,6 +5,18 @@
 - Monthly returns (Portfolio, Backtest) and the index table (Breadth) scroll sideways on a phone; the later months were cut off and could not be reached. The series name stays in view.
 - Backtest's Calendar years shows its figures on a phone instead of an empty table.
 - Configuration no longer slides sideways.
+- The Sectors map scrolls with the finger instead of zooming, and its labels are no longer cut off at the edge.
+- Month tables on Sectors keep the industry name in view while scrolling.
+
+## Unreleased: figures and labels that were wrong
+
+- Size comparisons set the S&P 400 and 600 (price only) against the S&P 500 with dividends, so even the S&P 500 trailed itself. All are price only now. The S&P 500 also voted twice in "Is the market in an uptrend?".
+- Breadth charts counted former members (60% above the 200D EMA in one place, 63% in another); both count the ranked stocks. By Index lists the S&P 500, 400 and 600.
+- "The book and the recommendation" named the live book "S&P 500", so its returns read as the index's.
+- The header's 740 is the SPY fund's price, not the index (7,431), and is labelled so.
+- Price coverage counts the ranked stocks (503/503), not every former member in the file (600/829).
+- Actions says when an unranked holding last had a price and why it has no rule. Portfolio no longer lists its industry as a dash.
+- Text left over from the Indian site is corrected (index names, universe, benchmark, example symbols, file name).
 
 ## Unreleased: every member checked against Nasdaq, four data faults mended
 

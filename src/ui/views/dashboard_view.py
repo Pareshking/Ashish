@@ -324,7 +324,7 @@ def render_dashboard_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
             kit.caption(f"To {res.end:%-d %b %Y}"
                         + (" (older than the latest prices)" if stale else "")
                         + "; bold figures are against the S&P 500, small ones the index's own move. "
-                        + f"{why}. Source: " + ", ".join(res.sources) + ".")
+                        + f"{why}." + (f" Source: {', '.join(res.sources)}." if res.sources else ""))
 
     # S91 (owner, 7 Nov: "build it"): momentum health under the book's risk,
     # flows under size leadership.

@@ -61,8 +61,8 @@ def _body() -> str:
 
 <h2 id="steps">The five steps</h2>
 <ol>
-<li><b>Universe.</b> About 1,500 stocks: the S&amp;P 500, S&amp;P MidCap 400 and S&amp;P SmallCap 600.
-Membership is recorded from 10 November 2026; earlier months are scored on today's lists. Prices are
+<li><b>Universe.</b> The S&amp;P 500, about 500 stocks; the S&amp;P MidCap 400 and SmallCap 600 can be added in
+Configuration. Past months are scored on the S&amp;P 500 as it stood at each month-end. Prices are
 Yahoo Finance daily closes, adjusted for splits and for the spin-offs Yahoo records, with dividends reinvested.</li>
 <li><b>Score.</b> Each stock's return over 1, 3, 6, 9 and 12 months, divided by its volatility over
 the same window; each window ranked against the other stocks; the five blended ({weights}).</li>
