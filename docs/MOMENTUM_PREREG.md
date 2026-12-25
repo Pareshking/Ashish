@@ -1716,3 +1716,19 @@ three chances to be lucky; a single pass among them is a candidate, not a findin
 Second question, on identification: does the cut-off catch takeovers as well as Rule P does?
 Counted on the 141 pinned member-months of stage 7: how many fall below the cut-off, and how
 many ordinary qualified stocks it removes with them.
+
+### Result (25 Dec 2026): not adopted
+
+2 Mar 2011 - 30 Nov 2026, 10 bps, mean of four offsets. Base (with Rule P) 13.15% a year,
+maximum drawdown -33.7%.
+
+| Window | Gap a year (90% range) | Ahead in draws | Halves | By offset | Drawdown gap | Turnover gap | At 20 bps | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| R3 | +0.21 (-0.50 to +0.86) | 68.0% | +0.98 / -0.58 | +0.20 +0.05 +0.43 +0.17 | +0.75 | +32 | +0.17 | inconclusive |
+| R6 | +0.18 (-0.15 to +0.60) | 82.2% | -0.16 / +0.54 | +0.38 -0.59 +0.41 +0.53 | +1.03 | -5 | +0.19 | inconclusive |
+| R12 | -0.24 (-1.09 to +0.44) | 25.1% | -0.02 / -0.47 | +0.19 -0.57 -0.43 -0.17 | +1.17 | -17 | -0.22 | reject |
+
+As a takeover filter it is worse than Rule P. Of 134 month-ends when a pinned stock
+passed the two trend filters, the cut-off removes 110 (R3), 52 (R6) or 34 (R12), and with
+them half of all ordinary qualified stocks (26,080 of 51,681 for R3). It would have caught AES on R3 but
+passes PTC today: the jump on the announcement keeps its 3-month return at +43%.
