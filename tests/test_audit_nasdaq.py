@@ -46,3 +46,8 @@ def test_a_few_answers_are_not_a_pass(monkeypatch, tmp_path):
     answers.clear()
     (tmp_path / "reports").rename(tmp_path / "earlier2")
     assert an.main(["--sample", "10", "--seed", "1"]) == 1
+    # Delisted former members nobody serves do not fail a run whose members were served.
+    (tmp_path / "data" / "universe.csv").write_text("Yahoo\nS0\nS1\nS2\n")
+    answers |= {"S0", "S1", "S2"}
+    (tmp_path / "reports").rename(tmp_path / "earlier3")
+    assert an.main(["--sample", "10", "--seed", "1"]) == 0
