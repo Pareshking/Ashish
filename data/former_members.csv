@@ -17,7 +17,7 @@ AEGN,2019-12-31,2021-04-30,AEGN,no_data,,,neither Yahoo nor Stonks/tickers,
 AEL,2019-12-31,2024-04-30,AEL,short,2003-12-04,2023-10-10,"covered to 2023-10-10, member to 2024-04-30","github:Stonks/tickers (Yahoo adjusted, snapshot 2023-10-10)"
 AET,2009-12-31,2018-10-31,AET,priced,2008-01-02,2018-11-28,dataset ticker AET-201811,github:Johnbrick123/sp500-data (tiingo 100% archive-patch 0% wiki-patch 0%)
 AGN,2009-12-31,2020-04-30,AGN,priced,2008-01-02,2020-05-08,dataset ticker AGN,github:Johnbrick123/sp500-data (tiingo 100% archive-patch 0%)
-AGN-201503,2009-12-31,2015-02-28,AGN-201503,no_data,,,Allergan Inc; the stored AGN is Actavis,
+AGN-201503,2009-12-31,2015-01-30,AGN-201503,priced,2008-01-02,2015-03-16,dataset ticker AGN-201503,github:Johnbrick123/sp500-data (crsp 100%)
 AGTI,2022-12-30,2024-04-30,AGTI,short,2021-04-23,2023-10-10,"covered to 2023-10-10, member to 2024-04-30","github:Stonks/tickers (Yahoo adjusted, snapshot 2023-10-10)"
 AHH,2019-12-31,2026-02-27,AHH,short,2013-05-08,2023-10-10,"covered to 2023-10-10, member to 2026-02-27","github:Stonks/tickers (Yahoo adjusted, snapshot 2023-10-10)"
 AIRC,2020-12-31,2024-06-28,AIRC,short,2020-12-15,2023-10-10,"covered to 2023-10-10, member to 2024-06-28","github:Stonks/tickers (Yahoo adjusted, snapshot 2023-10-10)"
@@ -116,7 +116,7 @@ CARA,2021-04-30,2023-05-31,CARA,priced,2014-01-31,2023-10-10,,"github:Stonks/tic
 CARS,2021-12-31,2026-02-27,CARS,priced,,,already in the store,yahoo
 CATM,2019-12-31,2021-05-28,CATM,priced,2007-12-13,2021-06-18,,"github:Stonks/tickers (Yahoo adjusted, snapshot 2023-10-10)"
 CATO,2019-12-31,2022-11-30,CATO,priced,,,already in the store,yahoo
-CB-201601,2009-12-31,2015-12-31,CB-201601,no_data,,,Chubb Corp; the stored CB is ACE,
+CB-201601,2009-12-31,2015-12-31,CB-201601,priced,2008-01-02,2016-01-14,dataset ticker CB-201601,github:Johnbrick123/sp500-data (wiki 100% crsp-patch 0%)
 CBB,2019-12-31,2021-08-31,CBB,priced,1987-05-21,2021-09-03,,"github:Stonks/tickers (Yahoo adjusted, snapshot 2023-10-10)"
 CBE,2011-11-30,2012-10-31,CBE,priced,2008-01-02,2012-11-29,dataset ticker CBE-201211,github:Johnbrick123/sp500-data (crsp 100%)
 CBL,2019-12-31,2020-05-29,CBL,priced,1993-10-28,2023-10-10,,"github:Stonks/tickers (Yahoo adjusted, snapshot 2023-10-10)"
@@ -365,7 +365,7 @@ IVR,2019-12-31,2023-11-30,IVR,priced,,,already in the store,yahoo
 JACK,2019-12-31,2025-08-29,JACK,priced,,,already in the store,yahoo
 JAVA,2009-12-31,2009-12-31,JAVA,priced,2008-01-02,2010-01-26,dataset ticker JAVA-201001,github:Johnbrick123/sp500-data (crsp 100%)
 JBT,2019-12-31,2025-07-31,JBTM,renamed_member,,,in today's list,yahoo (today's ticker)
-JCI-201609,2009-12-31,2016-08-31,JCI-201609,no_data,,,Johnson Controls Inc; the stored JCI is Tyco,
+JCI-201609,2009-12-31,2016-07-29,JCI-201609,priced,2008-01-02,2016-09-02,dataset ticker JCI-201609,github:Johnbrick123/sp500-data (crsp 100%)
 JCOM,2019-12-31,2021-09-30,JCOM,priced,1999-07-23,2021-10-07,,"github:Stonks/tickers (Yahoo adjusted, snapshot 2023-10-10)"
 JCP,2009-12-31,2013-11-30,JCP,priced,2008-01-02,2014-01-14,dataset ticker JCP,github:Johnbrick123/sp500-data (wiki 100%)
 JEC,2009-12-31,2019-11-30,J,renamed_member,,,in today's list,yahoo (today's ticker)
