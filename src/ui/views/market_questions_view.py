@@ -346,13 +346,13 @@ def size_trend_html(bench: pd.Series, size: dict[str, pd.Series]) -> str:
         rows.append(f"<tr><td>{html.escape(name)}</td>{''.join(cells)}</tr>")
     if not rows:
         return ""
-    return ('<table><thead><tr><th scope="col" rowspan="2">Index</th>'
+    return ('<div class="qp-scroll"><table><thead><tr><th scope="col" rowspan="2">Index</th>'
             '<th scope="colgroup" colspan="2">Against its 10-month average</th>'
             '<th scope="colgroup" colspan="2">Against its 200D EMA</th>'
             '<th scope="colgroup" colspan="2">From its 52W high</th></tr>'
             '<tr><th scope="col">A month ago</th><th scope="col">Now</th><th scope="col">A month ago</th>'
             '<th scope="col">Now</th><th scope="col">A month ago</th><th scope="col">Now</th></tr></thead>'
-            f'<tbody>{"".join(rows)}</tbody></table>'
+            f'<tbody>{"".join(rows)}</tbody></table></div>'
             '<p class="qp-note">The 10-month rule reads completed months: the last month-end close against '
             'the average of the last ten. Points are per cent.</p>')
 

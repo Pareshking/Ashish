@@ -173,7 +173,9 @@ def _render_yearly_summary(grid: pd.DataFrame, bench_name: str) -> None:
         f'<thead><tr><th class="cr-series-head">Series</th>{"".join(heads)}</tr></thead>'
         f'<tbody>{body}</tbody></table></div></section>'
         '<style>.cr-yearly{margin-bottom:14px}'
-        f'.cr-yearly-table{{min-width:{120 + 74 * len(table)}px}}'
+        # .cr-table's own min-width (980px) comes later in the page, so this needs
+        # the stronger selector: one year's figure sat 900px off a phone's screen.
+        f'.cr-table.cr-yearly-table{{min-width:{120 + 74 * len(table)}px}}'
         '.cr-yearly-table .cr-part{display:block;font-weight:600;letter-spacing:0;'
         'text-transform:none;color:var(--c-faint);font-size: var(--fs-12);margin-top:2px}</style>'
     )
@@ -241,7 +243,10 @@ def _render_calendar_returns(grid: pd.DataFrame) -> None:
     # and down. One grid for Portfolio and Backtest.
     st.html("""
     <style>
-      .cr-wrap { display:grid; gap:22px; font-family:inherit; color:var(--c-ink); }
+      /* minmax(0, 1fr), not the default auto: an auto column grows to the
+         980px table, so .cr-scroll had nothing to scroll and .cr-wrap cut the
+         later months off (owner, on a phone, 25 Dec 2026). */
+      .cr-wrap { display:grid; grid-template-columns:minmax(0,1fr); gap:22px; font-family:inherit; color:var(--c-ink); }
       .cr-year { background:transparent; border:0; border-top:1px solid var(--c-ink); border-radius:0; }
       .cr-year-head { display:flex; align-items:baseline; justify-content:space-between;
         gap:12px; padding:10px 0 6px; background:transparent; border:0; }
@@ -266,6 +271,8 @@ def _render_calendar_returns(grid: pd.DataFrame) -> None:
       .cr-table tbody tr:last-child th,.cr-table tbody tr:last-child td { border-bottom:0; }
       .cr-series { text-align:left !important; padding-left:0 !important;
         font-size: var(--fs-13); font-weight:600; color:var(--c-ink); min-width:86px; border-left:0 !important; }
+      /* The series name stays while the months scroll under it. */
+      .cr-table th:first-child { position:sticky; left:0; z-index:1; background:var(--c-white) !important; }
       .cr-series.benchmark { color:var(--c-text_2); font-weight:500; }
       .cr-value { font-weight:500; }
       .cr-value.positive { color:var(--c-up); }
