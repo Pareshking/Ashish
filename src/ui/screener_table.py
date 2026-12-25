@@ -252,8 +252,10 @@ def _row_html(row: dict, cols: list, paths: dict, highlight: str = "") -> str:
     cut_note = ("" if qr is None else
                 " title=\"The book buys from the top 20 qualified\"" if qr == BUY_CUT else
                 " title=\"The book keeps a holding while it is in the top 40 qualified\"" if qr == KEEP_CUT else "")
+    if qr is None and is_tick_true(row.get("Deal Pinned")):
+        cut_note = ' title="An agreed takeover holds its price, so the strategy does not buy or keep it"'
     cells["qrank"] = (f'<td class="n" data-v="{"" if qr is None else qr}"{cut_note}>'
-                      f'{"—" if qr is None else int(qr)}</td>')
+                      f'{("Deal" if is_tick_true(row.get("Deal Pinned")) else "—") if qr is None else int(qr)}</td>')
     sc = _num(row.get("Score"))
     cells["score"] = (f'<td class="n" data-v="{"" if sc is None else sc}">'
                       f'{"—" if sc is None else f"{sc:.2f}"}</td>')

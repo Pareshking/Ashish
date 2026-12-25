@@ -19,7 +19,7 @@ from src.ui.page_kit import _series_of
 from src.ui.components import page_footer
 from src.ui.theme import render_saas_table
 from src.engine import size_leadership as sl
-from src.loaders.index_levels import fetch_index_levels, nse_benchmarks
+from src.loaders.index_levels import fetch_total_levels, nse_benchmarks
 from src.ui.views.market_questions_view import render_breadth_questions, size_closes
 
 
@@ -74,7 +74,7 @@ def render_breadth_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
     today's charts and the stocks making new highs and lows."""
     kit.page_head("Market breadth",
                   "Two questions, answered from the ranked stocks and the S&P index closes; then today's charts.")
-    levels, bench = fetch_index_levels(), nse_benchmarks()
+    levels, bench = fetch_total_levels(), nse_benchmarks()
     size_ok = False
     if levels is not None and bench is not None and "sp500" in bench:
         size_ok, _ = sl.cross_check(levels, bench["sp1500"])

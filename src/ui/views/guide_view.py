@@ -66,7 +66,9 @@ Configuration. Past months are scored on the S&amp;P 500 as it stood at each mon
 Yahoo Finance daily closes, adjusted for splits and for the spin-offs Yahoo records, with dividends reinvested.</li>
 <li><b>Score.</b> Each stock's return over 1, 3, 6, 9 and 12 months, divided by its volatility over
 the same window; each window ranked against the other stocks; the five blended ({weights}).</li>
-<li><b>Filters.</b> Above its 50-day EMA and within 20% of its 52-week high.</li>
+<li><b>Filters.</b> Above its 50-day EMA and within 20% of its 52-week high, both on closes with dividends.
+From the 31 Dec 2026 ranking, a stock whose price an agreed cash takeover holds in place (volatility under 5%
+a year over 42 sessions) is neither bought nor kept: its small steady rise scores well but is not momentum.</li>
 <li><b>Book.</b> The top {top_n} stocks that pass both filters, at most {per_sector} from one sector.
 A holding stays while it ranks within the top {buffer_n} and passes both filters. From the 30 Nov 2026
 rebalance every holding goes back to 5% twice a year (March and September); in between, winners run

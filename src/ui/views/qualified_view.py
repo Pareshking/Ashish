@@ -11,7 +11,7 @@ import streamlit as st
 from src.core.market_time import ny_now
 from src.ui import formats as _fmt
 from src.ui import page_kit as kit
-from src.ui.components import gap_count, render_data_quality_footer, to_bool_mask
+from src.ui.components import gap_count, passes_filters, render_data_quality_footer
 from src.ui.screener_table import render_screener_table
 from src.ui.views.stock_view import _benchmark_returns, _price_day
 
@@ -74,11 +74,7 @@ def render_qualified_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame, *,
     `embedded` draws it as the Actions page's "Buy candidates" section: no page
     header or footer, the picker and export in a bar of their own.
     """
-    ab_ema = (to_bool_mask(rank_df["Above 50 EMA"]) if "Above 50 EMA" in rank_df.columns
-              else pd.Series(True, index=rank_df.index, dtype=bool))
-    nr_hi = (to_bool_mask(rank_df["Near 52W High"]) if "Near 52W High" in rank_df.columns
-             else pd.Series(True, index=rank_df.index, dtype=bool))
-    passing = rank_df[ab_ema & nr_hi].sort_values("Rank")
+    passing = rank_df[passes_filters(rank_df)].sort_values("Rank")
 
     top_n = int(st.session_state.get("qual_top_n", 30) or 30)
     if embedded:

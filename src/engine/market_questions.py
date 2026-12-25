@@ -433,8 +433,8 @@ def leaders_answer(prices: pd.DataFrame, industry: pd.Series, bench: pd.Series,
     sectors = pd.DataFrame(rows, columns=["Industry", "Stocks", "rel_6m", "rel_1m", "group"])
     sectors = sectors.sort_values("rel_6m", ascending=False).reset_index(drop=True)
 
-    # Price index against price index: ``bench`` carries dividends, and set beside
-    # it even the S&P 500 "trailed the S&P 500" by half a point in six months.
+    # Like against like: the sizes and the S&P 500 beside them come from one set
+    # (all with dividends since 25 Dec 2026).
     size, large = [], (size_closes or {}).get(LARGE)
     large = b if large is None else large.dropna().sort_index()
     for name, s in (size_closes or {}).items():
@@ -449,7 +449,7 @@ def leaders_answer(prices: pd.DataFrame, industry: pd.Series, bench: pd.Series,
         bits.append(f"{best_size[0]} lead{'s' if not best_size[0].endswith('s') else ''} the sizes over six months"
                     + by.replace("-", "−"))
     if len(sectors):
-        bits.append(f"{len(both)} of {len(sectors)} industries are ahead over both six months and one month"
+        bits.append(f"{len(both)} of {len(sectors)} sectors are ahead over both six months and one month"
                     + (f", led by {', '.join(lead_names)}" if lead_names else ""))
     sentence = ("; ".join(bits) + ".") if bits else "Not enough history to say."
     return Leaders(sentence, size, sectors, when)

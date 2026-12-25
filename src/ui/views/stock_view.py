@@ -213,7 +213,9 @@ def _render_verdict(row: pd.Series) -> None:
     pct_ath = _num(row.get("% ATH"))
 
     # The badge carries the verdict; the title says which filters passed.
-    if above and near:
+    if _flag(row, "Deal Pinned"):
+        state, title = "fail", "An agreed takeover holds its price: not bought or kept"
+    elif above and near:
         state, title = "pass", "Passes both filters"
     elif above or near:
         state, title = "part", "Passes one filter of two"
@@ -255,7 +257,7 @@ def _render_verdict(row: pd.Series) -> None:
         f'<div class="sv-side"><em class="{"pass" if near else "fail"}">{hi_status}</em>'
         f'<span>Date</span><b>{_html.escape(hi_date or "—")}</b></div></div>'
         f'<div class="sv-card ath">'
-        f'<div class="sv-main"><span class="sv-k">ATH, intraday</span>'
+        f'<div class="sv-main"><span class="sv-k">ATH, close</span>'
         f'<strong>{_html.escape(ath_value)}</strong>'
         f'<b class="sv-price">{_money(ath)}</b></div>'
         f'<div class="sv-side">'

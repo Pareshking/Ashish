@@ -56,6 +56,18 @@ def to_bool_mask(values: "pd.Series | None") -> pd.Series:
 BOOK_SIZE = 20   # the holdings the model book needs to fill
 
 
+def passes_filters(rank_df: pd.DataFrame) -> pd.Series:
+    """The stocks the strategy may hold: above the 50-day EMA, within 20% of the
+    52-week high, and not held in place by an agreed takeover (filters.pinned_by_deal)."""
+    ok = pd.Series(True, index=rank_df.index, dtype=bool)
+    for col in ("Above 50 EMA", "Near 52W High"):
+        if col in rank_df.columns:
+            ok &= to_bool_mask(rank_df[col])
+    if "Deal Pinned" in rank_df.columns:
+        ok &= ~to_bool_mask(rank_df["Deal Pinned"])
+    return ok
+
+
 def compute_signals(rank_df: pd.DataFrame) -> list[SignalAlert]:
     """The Screener's signal chips: only what no other line on the page says.
 
@@ -65,25 +77,13 @@ def compute_signals(rank_df: pd.DataFrame) -> list[SignalAlert]:
     signals: list[SignalAlert] = []
 
     # Qualified count check (Safely parse boolean or string icons)
-    ab_ema = (
-        to_bool_mask(rank_df["Above 50 EMA"])
-        if "Above 50 EMA" in rank_df.columns
-        else pd.Series(True, index=rank_df.index)
-    )
-    nr_hi = (
-        to_bool_mask(rank_df["Near 52W High"])
-        if "Near 52W High" in rank_df.columns
-        else pd.Series(True, index=rank_df.index)
-    )
     rk_col = rank_df.get(
         "Composite Rank", rank_df.get("Rank", pd.Series(1, index=rank_df.index))
     )
     # Force native, index-aligned boolean masks. Pandas 3 / PyArrow-backed
     # columns can otherwise produce mixed-dtype logical operations at runtime.
-    ab_ema = pd.Series(ab_ema, index=rank_df.index, dtype="bool")
-    nr_hi = pd.Series(nr_hi, index=rank_df.index, dtype="bool")
     has_rank = pd.Series(rk_col.notna(), index=rank_df.index, dtype="bool")
-    qualified = rank_df[ab_ema & nr_hi & has_rank]
+    qualified = rank_df[passes_filters(rank_df) & has_rank]
     if len(qualified) < BOOK_SIZE:
         signals.append(
             SignalAlert(

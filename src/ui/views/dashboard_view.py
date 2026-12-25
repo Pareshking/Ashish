@@ -35,7 +35,7 @@ from src.engine.exit_watch import (
 )
 from src.engine.systems import membership_for
 from src.engine.track_record import TRACK_RECORD_CONFIG
-from src.loaders.index_levels import fetch_index_levels, nse_benchmarks
+from src.loaders.index_levels import fetch_index_levels, fetch_total_levels, nse_benchmarks
 from src.ui import formats as fmt
 from src.ui import page_kit as kit
 from src.ui.page_kit import _series_of
@@ -238,13 +238,16 @@ def render_dashboard_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
         size_ok, _ = sl.cross_check(levels, bench["sp1500"])
     nifty500 = (benchmark_close if benchmark_close is not None and len(benchmark_close)
                 else _series_of(bench, "bench_tr"))
+    # Sizes with dividends in the answers and the table; the strip quotes the indices.
+    totals = fetch_total_levels()
+    total_ok = totals is not None and size_ok and sl.cross_check(totals, bench["sp1500"])[0]
     _strip = {"S&P 500": nifty500} if nifty500 is not None else {}
     _strip.update(size_closes(levels, size_ok))
     if _strip:
         st.html(market_strip_html(_strip))
     # Paresh's NSE sector-index rotation has no US counterpart in our data.
     sectors = None
-    drawn = render_market_questions(rank_df, adj_close, nifty500, size_closes(levels, size_ok), sectors)
+    drawn = render_market_questions(rank_df, adj_close, nifty500, size_closes(totals, total_ok), sectors)
 
     # Two columns, each a stack, so a short block never leaves a hole beside
     # a long one (owner, 7 Nov: "unnecessary white spaces and large gaps").
@@ -297,13 +300,13 @@ def render_dashboard_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
                          page_href("actions"), "Actions")
 
     size_drawn = False
-    with low_l, kit.card("Size leadership", "db_size", "price return, S&P index closes"):
+    with low_l, kit.card("Size leadership", "db_size", "dividends included; the funds SPY, IJH, IJR"):
         res = None
-        if levels is None or bench is None or "bench_tr" not in bench or "sp500" not in bench:
+        if totals is None or bench is None or "sp1500_total" not in bench:
             kit.caption("Index levels are not available right now, so this table is left out.")
         else:
-            ok, why = sl.cross_check(levels, bench["sp1500"])
-            res = sl.size_leadership(levels, bench["sp1500"]) if ok else None
+            ok, why = sl.cross_check(totals, bench["sp1500_total"])
+            res = sl.size_leadership(totals, bench["sp1500_total"]) if ok else None
             if not ok:
                 kit.caption(f"Left out: the index file failed its check ({why}).")
             elif res is None:

@@ -462,7 +462,6 @@ def _trend_charts(bench: pd.Series, size: dict[str, pd.Series]) -> None:
         ]}], key="q_trend_10m")
     with right:
         rel = {}
-        # Against the S&P 500's own price index: b carries dividends.
         b = size["S&P 500"].dropna().sort_index() if "S&P 500" in size else b
         for name, s in size.items():
             if name == "S&P 500":
@@ -481,7 +480,7 @@ def _trend_charts(bench: pd.Series, size: dict[str, pd.Series]) -> None:
             _chart_head(f"Over the year, {best} did best against the S&P 500 ({_fmt.signed(last[best], 1)} pts) and "
                         f"{worst} worst ({_fmt.signed(last[worst], 1)} pts)",
                         "Each size index divided by the S&P 500, set to 100 a year ago; above 100 it has "
-                        "done better. S&P index closes (Yahoo), price only.")
+                        "done better. The funds SPY, IJH and IJR, dividends included (Yahoo).")
             colours = ["var(--c-up)", "var(--c-caution)", "var(--c-teal)", "var(--c-violet)"]
             lw.render([{"height": 300, "levels": [{"value": 100, "color": lw.GREY, "title": "100"}],
                         "series": [{"name": k, "type": "line", "color": colours[i % len(colours)], "fmt": "num",

@@ -20,7 +20,7 @@ from src.ui.components import (
     gap_count,
     render_data_quality_footer,
     signal_chips_html,
-    to_bool_mask,
+    passes_filters,
 )
 from src.ui.views.stock_view import render_stock_view
 from src.engine.breadth import new_extreme_counts
@@ -195,6 +195,7 @@ DISPLAY_COLS = [
     "Market Cap ($B)",
     "Above 50 EMA",
     "Near 52W High",
+    "Deal Pinned",
     "At ATH",
     "ATH",
     "Short History",
@@ -349,8 +350,7 @@ def render_ranking_view(
     # section's (owner, 2026-09-27: no figure shown twice on a page).
 
     # ── Search, presets, sort and columns ────────────────────────────────────
-    passes = (to_bool_mask(rank_df.get("Above 50 EMA"))
-              & to_bool_mask(rank_df.get("Near 52W High")))
+    passes = passes_filters(rank_df)
     preset_counts = {
         "All Universe": n_total,
         "Top 50 Qualified": int(((rank_df["Rank"] <= 50) & passes).sum()),
@@ -496,20 +496,15 @@ def render_ranking_view(
     if filt == "Top 50 Qualified":
         view = view[
             (view["Rank"] <= 50)
-            & to_bool_mask(view.get("Above 50 EMA"))
-            & to_bool_mask(view.get("Near 52W High"))
+            & passes_filters(view)
         ]
     elif filt == "Top 50 Not Qualified":
         view = view[
             (view["Rank"] <= 50)
-            & ~(to_bool_mask(view.get("Above 50 EMA"))
-                & to_bool_mask(view.get("Near 52W High")))
+            & ~passes_filters(view)
         ]
     elif filt == "Passed Filters":
-        view = view[
-            to_bool_mask(view.get("Above 50 EMA"))
-            & to_bool_mask(view.get("Near 52W High"))
-        ]
+        view = view[passes_filters(view)]
     elif filt == "Momentum Movers":
         if "Rank Δ 1M" in view.columns:
             view = view[view["Rank Δ 1M"].abs() >= BIG_MOVE_PLACES].sort_values(
@@ -525,9 +520,7 @@ def render_ranking_view(
             .apply(lambda v: bool(wanted & {t.strip().upper() for t in v.split(",")}))
         ]
     if only_passing:
-        view = view[
-            to_bool_mask(view.get("Above 50 EMA")) & to_bool_mask(view.get("Near 52W High"))
-        ]
+        view = view[passes_filters(view)]
 
     # Rows arrive in rank order, except Big movers, which lists the biggest
     # rank changes first; the table's header arrow says which.

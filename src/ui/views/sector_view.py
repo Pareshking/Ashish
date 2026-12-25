@@ -20,10 +20,10 @@ from src.engine.pipeline import price_fingerprint
 from src.engine.sector_breadth import EMA_SPANS, sector_leadership
 from src.loaders import benchmark_store
 from src.engine import size_leadership as sl
-from src.loaders.index_levels import fetch_index_levels, nse_benchmarks
+from src.loaders.index_levels import fetch_total_levels, nse_benchmarks
 from src.ui.views.market_questions_view import render_leaders_section, size_closes
 from src.ui.charts import render_leadership_map
-from src.ui.components import page_footer, to_bool_mask
+from src.ui.components import page_footer, passes_filters, to_bool_mask
 from src.ui.screener_table import render_screener_table
 
 RANK_BY = {
@@ -193,6 +193,7 @@ def industry_board(rank_df: pd.DataFrame, col: str = "Industry") -> tuple[pd.Dat
         _grp=rank_df[col].replace("", np.nan),
         _ema=to_bool_mask(rank_df.get("Above 50 EMA", pd.Series(False, index=rank_df.index))).to_numpy(),
         _near=to_bool_mask(rank_df.get("Near 52W High", pd.Series(False, index=rank_df.index))).to_numpy(),
+        _pass=passes_filters(rank_df).to_numpy(),
         _rank=pd.to_numeric(rank_df.get("Rank"), errors="coerce"),
     ).dropna(subset=["_grp"])
     rows, singles = [], []
@@ -208,8 +209,8 @@ def industry_board(rank_df: pd.DataFrame, col: str = "Industry") -> tuple[pd.Dat
             "6M Return": pd.to_numeric(g.get("6M Return"), errors="coerce").median(),
             "EMA %": float(g["_ema"].mean()),
             "Near %": float(g["_near"].mean()),
-            "Pass": int((g["_ema"] & g["_near"]).sum()),
-            "Pass %": float((g["_ema"] & g["_near"]).mean()),
+            "Pass": int(g["_pass"].sum()),
+            "Pass %": float(g["_pass"].mean()),
             "Top 50": int((g["_rank"] <= 50).sum()),
             "Best": g["_rank"].min(),
             "Leaders": lead[:3],
@@ -289,7 +290,7 @@ def render_sector_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
 
     # What is leading, in full; the four tiles that sat here repeated the
     # leaderboard below and this section.
-    levels, nbench = fetch_index_levels(), nse_benchmarks()
+    levels, nbench = fetch_total_levels(), nse_benchmarks()
     size_ok = False
     if levels is not None and nbench is not None and "sp500" in nbench:
         size_ok, _ = sl.cross_check(levels, nbench["sp1500"])
