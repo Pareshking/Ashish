@@ -7,6 +7,7 @@
 - The Screener's two filters use closes with dividends, as the book does: eight more S&P 500 stocks pass (CINF, FDS, HUBB, LUV, MDT, MLM, UNP, VICI) and PTC no longer does. No rank and no top-40 place changes.
 - "At all-time high" uses the highest daily close, not the intraday high: 71 S&P 500 stocks, from 61.
 - Stock page on a phone shows its return and drawdown figures again; the chart draws traded prices; chart panes line up by date.
+- The market questions, the Breadth and Sectors charts behind them and the Screener's new-high counts kept their first answer for up to an hour, whatever index or prices were chosen. They now follow the data.
 - Screener Reset holds. Tables sort negative numbers and dates correctly and work from the keyboard.
 - "Industry" reads "Sector" in tables and CSV headers, which is what the data is. Returns say that dividends are included.
 - Eight stocks' wrong closes on nine days (2009-2020) corrected.
