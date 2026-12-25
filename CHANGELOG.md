@@ -22,6 +22,7 @@
 
 - International Paper: the fall of 2.1% shown for 7 Dec 2026 (DS Smith spin-off) was a rise of 9.5%; Yahoo had not adjusted the earlier prices. Its S&P 500 rank moves from 450 to 374.
 - Ten older spin-offs, two wrong splits and thirteen stock dividends corrected (Expedia, Ventas, RTX, Biogen, Kellogg, Lennar and others), and eight dividend records. Track record and live book unchanged; the 2011-2026 base backtest moves by 0.04 points a year at most.
+- Paramount's S&P 500 months, February 2022 to July 2025, were ranked on another company's prices (about 100,000 a share). They use Paramount's own; the 2011-2026 base backtest moves by 0.1 points a year at most, and the track record not at all.
 - The nightly run names a split that Yahoo records without adjusting the earlier prices.
 
 ## Unreleased: every member checked against Nasdaq, four data faults mended
