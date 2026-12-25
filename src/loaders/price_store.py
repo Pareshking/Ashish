@@ -16,8 +16,8 @@ history; the sync handles that by rewriting the symbol everywhere it appears.
 
 ``data/price_corrections.csv`` (evidence with each row) mends events Yahoo left
 out. The stored files stay as Yahoo gave them; ``read_long`` and ``read_wide``
-apply the corrections on the way out. Dividends before a corrected event are not
-rescaled (CBSH: 0.03% of the price).
+apply the corrections on the way out. ``data/action_corrections.csv`` does the
+same for wrong dividend and split records, on ``read_actions``.
 
 Open is not stored: nothing in the strategy reads it (Paresh's sources were
 close-only, and the charts draw closes).
@@ -37,6 +37,7 @@ PRICES_DIR = os.path.join(ROOT, "data", "prices")
 DAILY_DIR = os.path.join(PRICES_DIR, "daily")
 ACTIONS_FILE = os.path.join(PRICES_DIR, "actions.csv")
 CORRECTIONS_FILE = os.path.join(ROOT, "data", "price_corrections.csv")
+ACTION_CORRECTIONS_FILE = os.path.join(ROOT, "data", "action_corrections.csv")
 CORRECTION_TOLERANCE = 0.005
 
 PRICE_COLS = ["High", "Low", "Close"]
@@ -131,19 +132,22 @@ def active_corrections(prices_dir: str = PRICES_DIR, corrections: pd.DataFrame |
     instead of being applied on top. (The move, not the price: a later split
     rescales both sessions alike.)"""
     c = read_corrections() if corrections is None else corrections
-    keep = []
+    # Each file is opened once, for every correction it serves.
+    want: dict[str, set] = {}
     for r in c.itertuples():
-        got = []
         for day in (r.PrevDate, r.ExDate):
             p = _path_holding(day, prices_dir)
-            if p is None:
-                break
-            df = pd.read_parquet(p, columns=["Date", "Symbol", "Close"],
-                                 filters=[("Symbol", "==", r.Symbol), ("Date", "==", day)])
-            if df.empty:
-                break
-            got.append(float(df["Close"].iloc[0]))
-        keep.append(len(got) == 2 and abs(got[1] / got[0] / r.YahooMove - 1) < CORRECTION_TOLERANCE)
+            if p is not None:
+                want.setdefault(p, set()).add((r.Symbol, day))
+    got: dict[tuple, float] = {}
+    for p, keys in want.items():
+        df = pd.read_parquet(p, columns=["Date", "Symbol", "Close"],
+                             filters=[("Symbol", "in", {s for s, _ in keys}), ("Date", "in", {d for _, d in keys})])
+        got.update({(s, d): float(v) for s, d, v in zip(df["Symbol"], df["Date"], df["Close"])})
+    keep = []
+    for r in c.itertuples():
+        prev, ex = got.get((r.Symbol, r.PrevDate)), got.get((r.Symbol, r.ExDate))
+        keep.append(bool(prev and ex) and abs(ex / prev / r.YahooMove - 1) < CORRECTION_TOLERANCE)
     return c[pd.Series(keep, index=c.index, dtype=bool)]
 
 
@@ -296,11 +300,37 @@ def roll_up(today, prices_dir: str = PRICES_DIR) -> list[str]:
 
 
 # ── actions ──────────────────────────────────────────────────────────────────
-def read_actions(path: str = ACTIONS_FILE) -> pd.DataFrame:
+def read_action_corrections(path: str = ACTION_CORRECTIONS_FILE) -> pd.DataFrame:
+    """Dividend and split records Yahoo has wrong, each with its evidence.
+    Columns: Symbol, Date, YahooDividend, YahooSplit (its record, 0 and 0 when
+    it has none), Dividend, Split (what to use instead), ..."""
+    if not os.path.exists(path):
+        return pd.DataFrame(columns=["Symbol", "Date", "YahooDividend", "YahooSplit", "Dividend", "Split"])
+    return pd.read_csv(path, parse_dates=["Date"], dtype={"Symbol": str})
+
+
+def read_actions(path: str = ACTIONS_FILE, corrected: bool = True, prices_dir: str = PRICES_DIR) -> pd.DataFrame:
+    """Dividends and splits. ``corrected=False`` is Yahoo's record as stored:
+    what the syncs rewrite. Corrected, a wrong record is replaced while it is
+    still the one the correction was written for, and dividends paid before a
+    corrected price event are scaled with the prices they were paid on."""
     if not os.path.exists(path):
         return pd.DataFrame(columns=ACTION_COLS)
-    a = pd.read_csv(path, parse_dates=["Date"])
-    return a[ACTION_COLS]
+    a = pd.read_csv(path, parse_dates=["Date"])[ACTION_COLS]
+    if not corrected:
+        return a
+    for r in read_action_corrections().itertuples():
+        m = (a["Symbol"] == r.Symbol) & (a["Date"] == r.Date)
+        had = a.loc[m, ["Dividend", "Split"]].sum()
+        if abs(had["Dividend"] - r.YahooDividend) > 1e-4 or abs(had["Split"] - r.YahooSplit) > 1e-4:
+            continue
+        a = a[~m]
+        if r.Dividend or r.Split:
+            a = pd.concat([a, pd.DataFrame([[r.Date, r.Symbol, float(r.Dividend), float(r.Split)]],
+                                           columns=ACTION_COLS)], ignore_index=True)
+    for r in active_corrections(prices_dir).itertuples():
+        a.loc[(a["Symbol"] == r.Symbol) & (a["Date"] < r.ExDate), "Dividend"] *= r.Factor
+    return a.sort_values(["Symbol", "Date"], ignore_index=True)
 
 
 def write_actions(actions: pd.DataFrame, path: str = ACTIONS_FILE) -> bool:

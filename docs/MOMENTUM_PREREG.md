@@ -1629,3 +1629,20 @@ tilts momentum toward the largest stocks, and it worked when the largest stocks
 led. That is one regime, not yet a rule. F2 stays the strongest candidate on
 the evidence here; the index method is the version with a public, independent
 track record (SPMO, from Oct 2015) that matches ours.
+
+## Note: the data basis changed on 25 Dec 2026
+
+The results above are as run and are not restated. Since then 25 spin-off, split and
+stock-dividend days and eight dividend records were corrected
+(`docs/DATA_CORRECTNESS.md`, "Older spin-off days"), so a rerun will not
+reproduce them exactly. Only the base book was rerun both ways (store alone, 10 bps, to 30 Nov
+2026), at the four start offsets:
+
+| Offset | CAGR before | CAGR after | Max drawdown, both |
+|---|---|---|---|
+| 0 | 13.45% | 13.49% | -27.8% |
+| 5 | 13.29% | 13.29% | -33.6% |
+| 10 | 12.03% | 12.04% | -40.9% |
+| 15 | 12.81% | 12.81% | -32.8% |
+
+The candidates were not rerun: no verdict was re-tested on the new basis.
