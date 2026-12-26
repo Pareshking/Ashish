@@ -1,11 +1,11 @@
 {
- "months": 200,
+ "months": 201,
  "first": "2010-02",
- "last": "2026-09",
- "corr_monthly": 0.598,
- "corr_12m": 0.627,
- "same_sign": 0.785,
- "mean_spread": -0.505,
- "mean_umd": 0.31,
+ "last": "2026-10",
+ "corr_monthly": 0.76,
+ "corr_12m": 0.641,
+ "same_sign": 0.791,
+ "mean_spread": -0.148,
+ "mean_umd": 0.265,
  "source": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/F-F_Momentum_Factor_CSV.zip"
 }

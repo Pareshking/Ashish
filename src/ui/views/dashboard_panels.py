@@ -102,11 +102,11 @@ def _own_check() -> str:
         c = json.loads(CHECK_FILE.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return ""
-    return (f" This site's own top-minus-bottom spread is not shown: scored on every stock with "
-            f"prices here, which leaves out most of those since delisted, it averaged {fmt.signed(c['mean_spread'], 2)} pts a "
+    return (f" This site's own top-minus-bottom spread is not shown: before 2020 it is scored "
+            f"on today's list, which leaves out the stocks since delisted, and it averaged {fmt.signed(c['mean_spread'], 2)} pts a "
             f"month against the factor's {fmt.signed(c['mean_umd'], 2)} ({c['first']} to {c['last']}, "
-            f"correlation {c['corr_monthly']:.2f}), the mark of survivorship bias: the past losers that "
-            "still have prices are mostly the ones that recovered.")
+            f"correlation {c['corr_monthly']:.2f}), the mark of survivorship bias: the past losers "
+            "still in the index are mostly the ones that recovered.")
 
 
 QUARTER_WORDS = ("Few", "Fewer than usual", "More than usual", "Many")
@@ -225,6 +225,5 @@ def render(kit, left, right) -> None:
                         "next build.")
         else:
             st.html(out)
-            kit.caption("Each month-end, the share of every stock with prices here (today's S&P 1500 and the "
-                        "former members still priced, not the list as it stood) passing the same filters the "
-                        "model applies. Line: the last 24 month-ends; a reading, not a forecast.")
+            kit.caption("Each month-end, the share of the S&P 1500's stocks passing the same filters the "
+                        "model applies: its members at the time since December 2019, today's list before that. Line: the last 24 month-ends; a reading, not a forecast.")
