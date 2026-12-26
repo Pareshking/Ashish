@@ -2233,3 +2233,37 @@ holdings before 2011 have no known sector, so the 40% cap binds less than it wou
 turns over about 545% a year, so in a taxable account most gains are taxed each year as short-term ones.
 
 **Expected and wrong:** the worst fall was shallower than the index's, not deeper.
+
+## Stage 13: published momentum strategies since 1972 (written 26 Dec 2026, before any run)
+
+Owner, 26 Dec 2026: with 20 years of data and many papers, we still cannot say which momentum strategies work. The complaint is
+fair in one respect: stage 10 ran the published strategies only from 2011, though the longer data were at hand. Fifteen years
+cannot tell strategies apart that differ by two or three points a year.
+
+**Data.** github:Johnbrick123/sp500-data (read locally, not committed): 500 members a day since January 1970, 99.998% of
+member-days priced, prices from January 1968, dead companies included. Checked before this was written: all members at equal weight against the real
+fund RSP since June 2003, daily correlation 0.993 (11.8% a year against 10.8%, ours reset daily and free of fees and costs); against Ken
+French's market, monthly correlation 0.96-0.99 in most five-year spans (0.88 in 2000-04, 0.66 since 2025, when the largest companies led). One-day
+drops over 35% were read one by one: four are spin-offs or payouts booked as losses [memory] (3Com/Palm, National Service/Acuity, Conexant/Skyworks,
+Alberto-Culver/Sally) and get a zero return that day. Smaller ones may remain.
+
+**Books.** 21, first signal December 1971, last day 30 October 2026 (the end of French's file), four start dates, 10 bps
+and 50 bps a round trip. From stage 10, as written there: JT, GH, RM, QM, CL, CF, LV, TF, MAD, TSM, DM, FL, JTM, and NM at equal
+weight. The dead have no volume and no sector, so JTV, SEC and F2 cannot be run. "The market" in CL and DM is French's. New, from
+memory unless said: **J6** 6-month return to a week ago, top tenth, six tranches of six months (Jegadeesh & Titman's main case); **RAM** and
+**MSC** the S&P 500 and MSCI momentum indices' rankings, 100 names, equal weight, twice a year; **BSC** JT scaled down to 12% volatility
+(volatility of today's picks over 126 sessions: ours), rest in T-bills, after Barroso & Santa-Clara; **FT** JT while the market
+is above its 200-day average, else T-bills; **HS** the best average return in the same calendar month of up to ten years before (at least three), Heston &
+Sadka; **N20** 12-1 momentum, 20 names. Beside them **L**, the live rules through the engine; **EW**, every member at equal weight,
+monthly, with costs; **MKT**, French's market with dividends, no costs.
+
+**Decision, fixed now.** At 10 bps unless said:
+- **Works:** against both MKT and EW: ahead in at least 90% of draws and at all four start dates on 1972 to February 2011 (never looked at with
+  these strategies), ahead on average since March 2011, and ahead over the whole period at 50 bps.
+- **Better than L:** ahead of L on average on both spans; over the whole period ahead in 90% of draws, at all four start dates and at 50 bps, and a worst fall no
+  more than 5 points deeper.
+- Proposed to the owner as the live book only if both. The best of 21 is held against luck (reality check).
+- **Would picking have helped?** The best three of 1972-1998, by return and by Sharpe, are followed through 1999-2026; the rank correlation of the 21 is reported.
+
+**Expected:** the 12-1 family well ahead of the market to 2000 and little ahead since; CF and LV with the best Sharpe; TF and JTM last after costs; L among the
+better ones. No strategy or rule is added after a result is seen.
