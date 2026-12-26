@@ -153,7 +153,7 @@ month-end (early months a little short: the 400 page then held 391-393 rows).
   Member-months priced: mean **97.0%** (Jan 2020 95.8%, lowest 90.5% at Oct 2023 when the snapshot ends).
   Spread re-checked: +0.27%/month against UMD's +0.24 (corr 0.77, 1,442 stocks scored a month). Audit of the
   imported rows since mid-2019: spikes on BBBY (Jan/Feb 2023 meme rallies, real) and four energy names on
-  2020-03-13 (plausible); RCM 2022-11-08 x0.502 with no split recorded, **unexplained, not verified** (no
+  2020-03-13 (plausible); RCM 2022-11-08 x0.502 with no split recorded, explained 26 Dec 2026 (last section; no
   second source serves delisted names). About a third of the files carry no volume (stored as 0; volume
   feeds only the optional liquidity floor). Other GitHub datasets tried (teddykoker/survivorship-free-spy,
   koa-fin/dva, hackingthemarkets/*, jcwill415/*) end in 2018-2022 or hold returns, not prices.
@@ -490,3 +490,25 @@ HWM, Q and SNDK have none either: these members are missing from the backtest, n
 - **No exchange file.** The US has no free official all-stocks daily file like
   NSE's bhavcopy; closes are checked against Nasdaq.com on a sample, not all.
 - **Sector is GICS as Wikipedia transcribes it**, not S&P's own file.
+
+## Share counts around a split (26 Dec 2026)
+
+SanDisk split 8 for 1, trading from 20 Nov 2026. Two faults in `data/market_caps.csv`:
+
+- **19 Nov:** Yahoo restated the price the night before, Nasdaq's count followed a day
+  later: 142.3 million shares at $94.39, $13bn for $107bn, for one night.
+- **From 20 Nov to 26 Dec:** Nasdaq's count is 1,280,605,566, nine times the old one.
+  Evidence: 10-Q filed 30 Oct 2026, 142,289,365 shares on 26 Oct 2026 (SEC company
+  facts); 8-K of 29 Oct 2026, eight for one, "seven additional shares" for each held
+  (read in a search summary, not the document). Eight times is 1,138,314,920, Yahoo's
+  count exactly. The cap read 12.5% too high: $112.0bn, now $99.6bn.
+
+`after_split` in `scripts/sync_market_caps.py` corrects both; replayed on the two real
+nights it gives 1,138,314,920 on each. A carried count could also be multiplied twice
+when a split was known a night early: fixed. The one other real split since November,
+SITM 3 for 1, was right. Caps are shown and sorted on; no rank or holding uses them.
+Not checked: Nasdaq's counts for companies that did not split.
+
+RCM, 8 Nov 2022, half its price in a day: real. Third-quarter results with a cut
+forecast came out that morning; InvestorPlace had it down over 40% during the day and
+STAT about 50% on the week. The closing figure itself has no second source.

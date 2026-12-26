@@ -35,6 +35,8 @@ OUT = os.path.join(ROOT, "data", "market_caps.csv")
 UNIVERSE = os.path.join(ROOT, "data", "universe.csv")
 MAX_CARRY_DAYS = 30            # buybacks and issues move a count slowly; a month is enough
 
+SPLIT_DAYS = 120               # how long after a split Nasdaq's count is held against it
+
 
 def nasdaq_shares() -> pd.Series:
     try:
@@ -66,20 +68,59 @@ def yahoo_shares(symbols: list[str]) -> pd.Series:
     return pd.Series(out, dtype=float)
 
 
-def carried_shares(old: pd.DataFrame, actions: pd.DataFrame) -> pd.DataFrame:
+def clean_splits(actions: pd.DataFrame) -> pd.DataFrame:
+    return actions[(actions["Split"] > 0) & (actions["Split"] != 1) & actions["Split"].map(ps.is_clean_ratio)]
+
+
+def _near(a: float, b: float, tol: float = 0.03) -> bool:
+    return abs(a / b - 1) < tol
+
+
+def after_split(shares: pd.Series, old: pd.Series, splits: pd.DataFrame) -> pd.Series:
+    """Nasdaq's counts corrected around a split; only the symbols that change.
+
+    Late: Yahoo restates the price the night before the split trades, Nasdaq's
+    count follows a day later (SNDK, 19 Nov 2026: 142 million shares at the
+    price of 1,138 million, $13bn for $107bn). The last count, restated, stands.
+    Wrong: Nasdaq then had SNDK's 8-for-1 as nine shares for one, for good
+    (1,280.6 million; 10-Q: 142,289,365 on 26 Oct 2026, times eight 1,138.3).
+    Taken as such only when the ratio is that one exactly: against the last
+    count restated, or against Yahoo's count once the wrong one is our own."""
+    out = {}
+    for sym, r in zip(splits["Symbol"], splits["Split"]):
+        n, c = shares.get(sym), old.get(sym)
+        if pd.isna(n) or n is None:
+            continue
+        known = c is not None and not pd.isna(c)
+        if known and (_near(n * r, c) or _near(n * r, c * (r + 1), 0.005)):
+            out[sym] = c
+        elif r > 1 and known and _near(n, c, 0.005):
+            y = yahoo_shares([sym]).get(sym)
+            if y and _near(n * r, y * (r + 1), 0.002):
+                out[sym] = n * r / (r + 1)
+    return pd.Series(out, dtype=float)
+
+
+def carried_shares(old: pd.DataFrame, actions: pd.DataFrame, closes: pd.DataFrame | None = None) -> pd.DataFrame:
     """The committed share counts (index Symbol: Shares, SharesAsOf), restated
     for splits after the file's close (AsOf, which every write moves on, so a
     split is applied once however many nights the count is carried). Yahoo writes
     a spin-off as a fractional split (IP 1.118, 7 Dec 2026); that leaves the
-    count alone."""
+    count alone. A split known the night before it trades is dated after the
+    close it is already applied to: when the store's close for the file's day
+    (closes: Date, Symbol, Close) is the file's own, the count has it too."""
     out = old.dropna(subset=["Shares"]).set_index("Symbol")
+    was = out
     dated = out["SharesAsOf"] if "SharesAsOf" in out else out["AsOf"]
     valued = pd.to_datetime(out["AsOf"])
     out = pd.DataFrame({"Shares": out["Shares"].astype(float), "SharesAsOf": dated})
-    splits = actions[(actions["Split"] > 0) & actions["Split"].map(ps.is_clean_ratio)
-                     & actions["Symbol"].isin(out.index)]
+    now = {} if closes is None else closes.set_index(["Symbol", "Date"])["Close"].to_dict()
+    splits = clean_splits(actions)
+    splits = splits[splits["Symbol"].isin(out.index)]
     for sym, day, ratio in zip(splits["Symbol"], splits["Date"], splits["Split"]):
-        if day > valued[sym]:
+        restated = now.get((sym, valued[sym]))
+        applied = restated is not None and "Close" in was and _near(was.at[sym, "Close"], restated, 0.02)
+        if day > valued[sym] and not applied:
             out.at[sym, "Shares"] *= ratio
     return out
 
@@ -94,7 +135,15 @@ def main() -> int:
     src = pd.Series("nasdaq", index=syms).where(shares.notna(), "")
     dated = asof.where(shares.notna())
     prior = pd.read_csv(OUT) if os.path.exists(OUT) else pd.DataFrame(columns=["Symbol", "Shares", "AsOf", "Source"])
-    old = carried_shares(prior, ps.read_actions()).reindex(syms)
+    actions = ps.read_actions()
+    old = carried_shares(prior, actions, recent).reindex(syms)
+    lately = clean_splits(actions)
+    lately = lately[lately["Date"] > pd.Timestamp(last["Date"].max()) - pd.Timedelta(days=SPLIT_DAYS)]
+    fixed = after_split(shares, old["Shares"], lately)
+    for s in fixed.index:
+        print(f"::warning::{s}: Nasdaq's {shares[s]:,.0f} shares do not fit its split; {fixed[s]:,.0f} used", flush=True)
+    shares.loc[fixed.index], src.loc[fixed.index] = fixed, "carried"
+    dated.loc[fixed.index] = old["SharesAsOf"].reindex(fixed.index)
 
     def carry(which: pd.Series) -> None:
         which = which & shares.isna() & old["Shares"].notna()

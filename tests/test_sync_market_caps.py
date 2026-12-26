@@ -89,3 +89,30 @@ def test_yahoo_silent_for_a_member_nasdaq_never_has_leaves_no_blank(world, monke
     assert mc.main() == 0
     d = pd.read_csv(out).set_index("Symbol")
     assert d.at["NEW", "Shares"] == 7 and d.at["NEW", "Source"] == "carried"
+
+
+SNDK = pd.DataFrame({"Symbol": ["SNDK"], "Split": [8.0], "Date": pd.to_datetime(["2026-11-20"]), "Dividend": [0.0]})
+
+
+@pytest.mark.parametrize("nasdaq, ours, yahoo, want", [
+    (142.3, 1138.4, 142.3, 1138.4),      # Nasdaq a day late: the restated count stands
+    (1280.7, 1138.4, 1138.4, 1138.4),    # nine for one, against our own right count
+    (1280.6, 1280.6, 1138.3, 1138.3),    # nine for one, already ours: Yahoo shows it
+    (1138.4, 1138.4, 1138.4, None),      # right: untouched
+    (1280.6, 1280.6, 1280.6, None),      # Yahoo agrees with it: untouched
+    (1200.0, 1138.4, 1138.4, None),      # a buyback or issue is not a split fault
+])
+def test_nasdaqs_count_around_a_split(monkeypatch, nasdaq, ours, yahoo, want):
+    monkeypatch.setattr(mc, "yahoo_shares", lambda syms: pd.Series({"SNDK": yahoo}))
+    got = mc.after_split(pd.Series({"SNDK": nasdaq}), pd.Series({"SNDK": ours}), SNDK)
+    assert got.empty if want is None else got["SNDK"] == pytest.approx(want, rel=1e-3)
+
+
+def test_a_split_known_the_night_before_is_applied_once():
+    """19 Nov 2026: the close was restated for a split dated 20 Nov."""
+    file = pd.DataFrame({"Symbol": ["SNDK"], "Shares": [142.3], "Close": [776.0], "AsOf": ["2026-11-18"]})
+    closes = pd.DataFrame({"Symbol": "SNDK", "Date": pd.to_datetime(["2026-11-18", "2026-11-19"]), "Close": [97.0, 94.4]})
+    first = mc.carried_shares(file, SNDK, closes)
+    assert first.at["SNDK", "Shares"] == pytest.approx(142.3 * 8)
+    file = pd.DataFrame({"Symbol": ["SNDK"], "Shares": [142.3 * 8], "Close": [94.4], "AsOf": ["2026-11-19"]})
+    assert mc.carried_shares(file, SNDK, closes).at["SNDK", "Shares"] == pytest.approx(142.3 * 8)

@@ -620,3 +620,37 @@ S&P 500 members (`data/membership_monthly.csv`), Jan 2020 - Oct 2026, the record
 S&P 1500 total return over the same sessions: 14.6% a year, max drawdown -34.7%. Each added layer cost return; only
 FIP reduced the drawdown (by 3.5 pts) at a small, unreliable cost. Context (same data, `docs/TODO.md`): the same
 book on S&P 600 members only made 5.2% a year, on S&P 400 13.5%, on the whole S&P 1500 13.4%.
+
+### Stacked filters again, with seasonality (plan written 26 Dec 2026, before the run)
+
+TODO B20. The table above predates the corrected member lists and prices of
+25 Dec. Rerun it to Nov 2026, with one stack added:
+
+- **C4:** C1 (FIP, worse half dropped) + the stock's same-month return over the
+  past 5-10 years not in the lowest fifth of the index's members + no new buys
+  while the S&P 500 is below its 10-month average. Members with too little
+  history pass.
+
+Every stack is judged against the S&P 500 book with no extra filter. **Pass:**
+ahead in both halves, in at least 90% of the bootstrap draws, and a worst fall no
+more than 2 points deeper. Walk-forward: each year from 2022, the stack (or none)
+with the best Sharpe on the days before it. Reported besides: how many months
+each book holds fewer than 20 names. Four stacks, one of them new, so a single
+narrow pass would not be evidence.
+
+**Result (26 Dec 2026): none passes; the live rules stay.** Jan 2020 to Nov 2026,
+S&P 1500 with dividends 13.9% a year, worst fall 34.7%.
+
+| Variant | A year | Worst fall | Against base | First / second half | 90% range | Ahead in | Months under 20 names |
+|---|---|---|---|---|---|---|---|
+| No extra filter | 16.5% | -25.9% | - | - | - | - | 2 of 83 |
+| C1 | 16.8% | -19.8% | +0.3 | -1.9 / +2.6 | -4.3 to +3.4 | 40% | 3 |
+| C2 | 13.4% | -19.8% | -3.1 | -5.9 / -0.2 | -10.1 to +0.5 | 7% | 16 |
+| C3 | 13.1% | -24.6% | -3.4 | -6.1 / -0.6 | -10.8 to +1.2 | 9% | 16 |
+| C4 | 14.3% | -19.3% | -2.2 | -4.3 / +0.0 | -9.5 to +1.6 | 14% | 16 |
+
+Choosing a stack each year on the days before it cost 0.5 points a year from 2022.
+The market gate is what costs: it kept the book short of names in 16 months. FIP
+alone returns the same with a fall 6 points shallower, but is ahead in only 40% of
+draws. The base reads 16.5% here and 18.6% in the table above: that table predates
+the corrected lists and prices. Counted: names held, not the qualified pool.
