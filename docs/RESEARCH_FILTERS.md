@@ -620,3 +620,20 @@ S&P 500 members (`data/membership_monthly.csv`), Jan 2020 - Oct 2026, the record
 S&P 1500 total return over the same sessions: 14.6% a year, max drawdown -34.7%. Each added layer cost return; only
 FIP reduced the drawdown (by 3.5 pts) at a small, unreliable cost. Context (same data, `docs/TODO.md`): the same
 book on S&P 600 members only made 5.2% a year, on S&P 400 13.5%, on the whole S&P 1500 13.4%.
+
+### Stacked filters again, with seasonality (plan written 26 Dec 2026, before the run)
+
+TODO B20. The table above predates the corrected member lists and prices of
+25 Dec. Rerun it to Nov 2026, with one stack added:
+
+- **C4:** C1 (FIP, worse half dropped) + the stock's same-month return over the
+  past 5-10 years not in the lowest fifth of the index's members + no new buys
+  while the S&P 500 is below its 10-month average. Members with too little
+  history pass.
+
+Every stack is judged against the S&P 500 book with no extra filter. **Pass:**
+ahead in both halves, in at least 90% of the bootstrap draws, and a worst fall no
+more than 2 points deeper. Walk-forward: each year from 2022, the stack (or none)
+with the best Sharpe on the days before it. Reported besides: how many months
+each book holds fewer than 20 names. Four stacks, one of them new, so a single
+narrow pass would not be evidence.
