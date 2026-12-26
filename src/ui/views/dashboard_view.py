@@ -43,7 +43,7 @@ from src.ui.canonical_book import current_book
 from src.ui.components import gap_count, render_data_quality_footer
 from src.ui.system_param import page_href, stock_href
 from src.ui.page_kit import page_nav_html
-from src.ui.views.actions_view import _day, _sessions_between, next_rebalance
+from src.ui.views.actions_view import _day, _sessions_between, next_rebalance, signal_is_final
 from src.ui.views.market_questions_view import market_strip_html, render_market_questions, size_closes
 
 AT_RISK_ROWS = 8
@@ -66,25 +66,31 @@ def _link(sym: str) -> str:
 
 
 def headline_parts(mtd, bench_mtd, n_watch: int, n_sell: int, check: pd.Timestamp,
-                   leaving: list[str] | None = None) -> tuple[str, str]:
+                   leaving: list[str] | None = None, fill: pd.Timestamp | None = None) -> tuple[str, str]:
     """The page's news, as tipsheet opens a page: the month's result as the
-    title, the risk and the next date beneath it."""
+    title, the risk and the next date beneath it. ``fill``: the trades' day, once the
+    month has closed and the list is final."""
     def moved(v) -> str:
         r = round(float(v) * 100, 1)
         return f"rose {abs(r):.1f}%" if r > 0 else f"fell {abs(r):.1f}%" if r < 0 else "was flat"
+    span = "this month" if fill is None else f"in {check:%B}"
     if mtd is not None and pd.notna(mtd):
-        title = f"The book {moved(mtd)} this month"
+        title = f"The book {moved(mtd)} {span}"
         if bench_mtd is not None and pd.notna(bench_mtd):
             title += f"; the S&P 500 {moved(bench_mtd)}"
     else:
-        title = "The book this month"
+        title = f"The book {span}"
     risk = []
     if n_sell:
-        risk.append(f"{n_sell} holding{'s' if n_sell != 1 else ''} would be sold if the month ended today")
+        risk.append(f"{n_sell} holding{'s' if n_sell != 1 else ''} "
+                    + ("would be sold if the month ended today" if fill is None else "to sell"))
     if leaving:
         risk.append(f"{', '.join(leaving)} {'is' if len(leaving) == 1 else 'are'} leaving without a sale")
-    if n_watch:
+    if n_watch and fill is None:
         risk.append(f"{n_watch} {'is' if n_watch == 1 else 'are'} close to a rule")
+    if fill is not None:
+        return title, ("; ".join(risk) if risk else "Nothing to sell") + \
+            f"; the trades fill at the close of {_day(fill, weekday=True)}, ranked on the {_day(check)} close."
     sub = ("; ".join(risk) if risk else "No holding is close to a rule") + \
         f"; the next rebalance is {_day(check, weekday=True)}."
     return title, sub
@@ -208,6 +214,7 @@ def render_dashboard_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
     as_of = (pd.Timestamp(adj_close.index[-1]) if adj_close is not None and len(adj_close)
              else pd.Timestamp(ny_now().date()))
     check, fill = next_rebalance(as_of)
+    final = signal_is_final(as_of, check)
 
     with st.spinner("Loading the model book…"):
         book, record = current_book(adj_close, benchmark_close, system)
@@ -227,7 +234,8 @@ def render_dashboard_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
     held = a[a["Symbol"].isin(plan.holds)]
     n_watch = int(held["status"].eq(WATCH).sum())
 
-    _title, _sub = headline_parts(mtd, bench_mtd, n_watch, len(plan.sells), check, plan.leaving)
+    _title, _sub = headline_parts(mtd, bench_mtd, n_watch, len(plan.sells), check, plan.leaving,
+                                  fill=fill if final else None)
     kit.headline(f"Dashboard · closes of {as_of:%-d %b %Y}", _title, _sub)
     # "On this page", as on Breadth (owner, 8 Nov 2026). Filled in at the end,
     # with only the sections that were drawn, so no link points at nothing.
@@ -287,11 +295,11 @@ def render_dashboard_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
                     "common rule of thumb, an assumption, not a measured figure.")
 
     n_sess = _sessions_between(as_of, check)
-    with top_r, kit.card("Next rebalance", "db_next", "if the month ended today"):
+    with top_r, kit.card("Next rebalance", "db_next", "final: the month has closed" if final else "if the month ended today"):
         st.html(
             '<dl class="db-kv">'
-            f'<dt>Check</dt><dd>{_day(check, weekday=True)} close, {n_sess} '
-            f'session{"s" if n_sess != 1 else ""} away</dd>'
+            f'<dt>Check</dt><dd>{_day(check, weekday=True)} close'
+            + ('' if final else f', {n_sess} session{"s" if n_sess != 1 else ""} away') + '</dd>'
             f'<dt>Fill</dt><dd>{_day(fill, weekday=True)}</dd>'
             f'<dt>Sell</dt><dd>{_names(plan.sells)}</dd>'
             + (f'<dt>Leaving</dt><dd>{_names(plan.leaving)}, nothing to sell</dd>' if plan.leaving else '')

@@ -50,17 +50,16 @@ CUSHION_HELP = ("Cushion: how far the price can fall from today before it crosse
 BUFFER_HELP = "Counts only stocks that pass both filters, the same count the strategy uses."
 
 
-def fill_due_note(as_of: pd.Timestamp, fill: pd.Timestamp, today: pd.Timestamp) -> str:
-    """Why the page still talks about a rebalance that is due today.
+def signal_is_final(as_of: pd.Timestamp, check: pd.Timestamp) -> bool:
+    """The latest close is the check's own: the list no longer moves and waits for its
+    fill (from the month's last close until the next session's prices arrive)."""
+    return as_of.normalize() == check.normalize()
 
-    On the first day of a month the latest close is the previous month's last
-    one, and the fill the page names is today's: said once, so the dates read
-    as consistent rather than stale. Empty on every other day.
-    """
-    if fill.normalize() == today.normalize() and as_of.to_period("M") < today.to_period("M"):
-        return (f" The calendar is now {today:%b %Y}; the latest close is {as_of:%-d %b}. "
-                "Today's fill awaits today's closing price.")
-    return ""
+
+def trade_note(check: pd.Timestamp, fill: pd.Timestamp, today: pd.Timestamp) -> str:
+    """Under the fill's date, once the list is final."""
+    when = "today, at the close" if fill.normalize() == today.normalize() else "at the close"
+    return f"{when} · ranked on the {_day(check)} close"
 
 
 def _session() -> pd.offsets.CustomBusinessDay:
@@ -262,10 +261,11 @@ def render_actions_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
     as_of = pd.Timestamp(adj_close.index[-1]) if adj_close is not None and len(adj_close) else pd.Timestamp(ny_now().date())
     check, fill = next_rebalance(as_of)
     n_sess = _sessions_between(as_of, check)
-    timing_note = fill_due_note(as_of, fill, pd.Timestamp(ny_now().date()))
+    final = signal_is_final(as_of, check)
 
     # The dates are in the "Next rebalance" tile; the subtitle does not repeat them.
-    head = kit.page_head("Actions", "If today's prices hold.", actions=True)
+    head = kit.page_head("Actions", "The month has closed: this list is final." if final else "If today's prices hold.",
+                         actions=True)
     with head:
         sources = SOURCES if model_book_note is None else ["My holdings"]
         source = st.segmented_control("Holdings", sources, default=sources[0], key="xw_source",
@@ -323,7 +323,7 @@ def render_actions_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
                                   cfg.get("min_buy"), cfg.get("min_buy_from"), check) else 0.0)
         n_watch = int(a[a["Symbol"].isin(plan.holds)]["status"].eq(WATCH).sum())
         kit.readings([
-            kit.Reading("Sell", f"{len(plan.sells)}", "break a rule at today's close",
+            kit.Reading("Sell", f"{len(plan.sells)}", f"break a rule at the {_day(check)} close" if final else "break a rule at today's close",
                         "down" if plan.sells else ""),
             # Sell + leaving + hold + not judged are all the holdings.
             *([kit.Reading("Leaving", f"{len(plan.leaving)}", "bought out, or no price any more")] if plan.leaving else []),
@@ -332,9 +332,9 @@ def render_actions_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
                         f"{n_watch} close to a rule" if n_watch else "all clear of the rules"),
             *([kit.Reading("Not judged", f"{len(plan.not_judged)}", "no rule can be checked")]
               if plan.not_judged else []),
+            kit.Reading("Trade", _day(fill, weekday=True), trade_note(check, fill, pd.Timestamp(ny_now().date()))) if final else
             kit.Reading("Next rebalance", _day(check, weekday=True),
-                        timing_note.strip()
-                        or f"{n_sess} session{'s' if n_sess != 1 else ''} away · fills {_day(fill, weekday=True)}"),
+                        f"{n_sess} session{'s' if n_sess != 1 else ''} away · fills {_day(fill, weekday=True)}"),
         ], "Actions")
         with kit.card("Sell", "ac_sell"):
             if plan.sells:
@@ -350,7 +350,8 @@ def render_actions_view(rank_df: pd.DataFrame, adj_close: pd.DataFrame,
         if plan.leaving:
             with kit.card("Leaving", "ac_leaving", "bought out, or no price any more"):
                 st.html(sells_html(a, plan.leaving, since, entries, verb=STATUS_LABEL[LEAVING]))
-                kit.caption("Nothing to sell. The next rebalance fills the place with a new buy.")
+                kit.caption("Nothing to sell. A new buy below takes the place." if final else
+                            "Nothing to sell. The next rebalance fills the place with a new buy.")
 
         qrank = qualified_ranks(rank_df)
         with kit.card("Buy", "ac_buy", "best qualified, not held"):

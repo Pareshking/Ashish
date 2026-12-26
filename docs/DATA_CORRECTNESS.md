@@ -108,6 +108,15 @@ point-in-time membership can carry it. The same bias is in the replayed record
 months (Jan-Oct 2026, ten months, much less exposed than 16 years) and the
 Backtest's History mode, and both say so.
 
+**Rebuilt 26 Dec 2026.** The rule was corrected on 25 Dec (only the index's own
+members are scored; before, every stock in the store was, 1,509 in Jan 2010 for
+1,050 now), but the file waited for the monthly job, so the Dashboard still read
+the old one, with a bottom fifth of +112.6% for Nov 2020 (now +26.6%). Against
+UMD: correlation 0.76 monthly (0.60 before), mean -0.15 pts a month (-0.51
+before) against +0.27. French's own file changed in 139 of the 200 past months
+since our last download, by at most 0.59 pts. The Dashboard still shows UMD. Not
+checked: which single prices made the old Nov 2020 figure.
+
 ## Point-in-time membership from Dec 2019 (10 Nov 2026, TODO B18)
 
 `scripts/build_membership_history.py`: the S&P 500, 400 and 600 lists as Wikipedia showed them at each

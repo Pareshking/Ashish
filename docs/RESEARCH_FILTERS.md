@@ -22,6 +22,12 @@ Code: `src/engine/filters.py` (the measures), `run_backtest`'s research keywords
 (the test). Tests: `tests/test_research_filters.py`,
 `tests/test_research_filters_plumbing.py`.
 
+**Rerun on point-in-time membership, 26 Dec 2026: no filter passes.** The
+sector-momentum gate, the one pass above, turns from +3.1 to −1.9 points a year
+and is rejected; it is not recorded as a shadow. Section "Rerun on
+point-in-time membership" has the figures; the numbers before it are on
+today's list.
+
 ## The framework every filter must fit
 
 Read from the code, not changed:
@@ -507,7 +513,7 @@ Each entry says what was verified in this session and how.
 
 | Filter | Recommendation | Why |
 |---|---|---|
-| Sector momentum gate (12-month, top half) | **Shadow, after a point-in-time rerun** | The only pass; narrow; the 6-month neighbour fails |
+| Sector momentum gate (12-month, top half) | **Reject** (26 Dec) | The only pass on today's list; −1.9 pts a year on point-in-time membership |
 | FIP (all four forms) | Inconclusive | Halves disagree; no gain over the Sharpe score |
 | Residual momentum gate | Inconclusive | Halves disagree; worse drawdown |
 | Trend R-squared gate | Inconclusive | Changes nothing |
@@ -515,7 +521,7 @@ Each entry says what was verified in this session and how.
 | Bear-market gate (24 months) | Inconclusive | Two risk-off signals in the sample |
 | 52-week high tighter or as tie-break | Reject | Behind in both halves |
 | Volatility overlay and volatility gate | Reject | −5 to −6 pts a year |
-| Market trend gates (Faber, 200-day, 12-month) | Reject on return | Drawdown 6–8 pts better: owner's call whether that is worth 2–6 pts a year |
+| Market trend gates (Faber, 200-day, 12-month) | Reject for the live book | On point-in-time S&P 1500 the buy-only gates are inconclusive (+1.3 pts, 55% of draws); on the S&P 500, which the book holds, the Faber gate cost 3.4 pts a year |
 | Seasonality (same month) | Reject | −6.9 pts a year |
 | Short-term reversal gate | Reject | −5.3 pts a year |
 | MAX (lottery) gate | Reject | −4.1 pts a year |
@@ -524,10 +530,32 @@ Each entry says what was verified in this session and how.
 Nothing here changes the live record, and the record's settings are the
 owner's decision.
 
+## Rerun on point-in-time membership (26 Dec 2026)
+
+The same script and rules, on the S&P 1500 members of each date
+(`data/membership_history.json`, baseline 31 Dec 2019), Jan 2020 to Nov 2026.
+The live rules make 13.5% a year with a worst fall of 34.6%.
+
+| Variant | Points a year (90% range) | Ahead in | First / second half | Worst fall | Verdict |
+|---|---|---|---|---|---|
+| Sector gate, 12-month | −1.9 (−8.0 to +2.2) | 19% | −4.1 / +0.8 | −39.2% | reject |
+| Sector gate, 6-month | −1.1 (−6.1 to +3.1) | 29% | −3.0 / +1.3 | −33.5% | inconclusive |
+| No new buys below the 10-month or 200-day average | +1.3 (−5.1 to +5.6) | 55% | +0.4 / +2.4 | −21.8% | inconclusive |
+| New buys by nearness to the 52-week high | +1.0 (−4.1 to +3.9) | 55% | +2.4 / −0.8 | −27.8% | inconclusive |
+
+- None of the 24 variants passes; no other is ahead of the live rules.
+- The trend gates' shallower fall is the one thing worth noticing: 12.8 points,
+  but the 90% range runs from 3.1 worse to 18.0 better, and it rests on 16
+  risk-off months, three of them in early 2020. The 10-month and 200-day gates
+  were off in the same months, so they are one result, not two.
+- This is the S&P 1500. The live book holds S&P 500 stocks, where the Faber
+  gate cost 3.4 points a year (section "S&P 500 book with stacked filters").
+- **Not checked:** 105 former members have no prices, so some bias remains; the
+  FIP replication (decile portfolios) was not rerun.
+
 ## Not verified
 
-- **Membership:** every number above is on today's list. Rerun on the
-  point-in-time file (baseline 2019-12-31 or earlier) once it is built:
+- **Membership:** every number before the rerun is on today's list. The rerun:
 
   ```
   python scripts/research_filters.py run --out DIR --membership path/to/membership_history.json
