@@ -37,7 +37,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python scripts/update_track_record.py
-      # The four steps below leave the committed file standing when they fail, and
+      # The five steps below leave the committed file standing when they fail, and
       # fail the run at the end, so the failure alert opens an issue.
       # Momentum health and the qualified share, with Kenneth French's US
       # momentum factor (the Dashboard's reading) refreshed and re-checked.
@@ -58,11 +58,15 @@ jobs:
         id: f2
         continue-on-error: true
         run: python scripts/update_shadow_f2.py
+      - name: J6 shadow (six-month winners, held six months)
+        id: j6
+        continue-on-error: true
+        run: python scripts/update_shadow_j6.py
       - name: Commit the ledger
         run: |
           git config --global user.name 'github-actions[bot]'
           git config --global user.email 'github-actions[bot]@users.noreply.github.com'
-          git add data/track_record.json data/shadow_s2.json data/shadow_s1s2.json data/shadow_f2.json data/shadow_f2_monthly.json data/momentum_health.csv data/momentum_health_latest.json data/momentum_health_check.json data/french_umd.csv
+          git add data/track_record.json data/shadow_s2.json data/shadow_s1s2.json data/shadow_f2.json data/shadow_f2_monthly.json data/shadow_j6.json data/momentum_health.csv data/momentum_health_latest.json data/momentum_health_check.json data/french_umd.csv
           if git diff --staged --quiet; then echo "No new month."; exit 0; fi
           git commit -m "chore(data): freeze the closed month into the track record [skip ci]"
           for attempt in 1 2 3; do git push && exit 0; git pull --rebase origin "${GITHUB_REF_NAME}"; sleep 5; done
@@ -70,7 +74,8 @@ jobs:
       - name: Fail if a step above failed
         if: >-
           steps.health.outcome == 'failure' || steps.s2.outcome == 'failure' ||
-          steps.s1s2.outcome == 'failure' || steps.f2.outcome == 'failure'
+          steps.s1s2.outcome == 'failure' || steps.f2.outcome == 'failure' ||
+          steps.j6.outcome == 'failure'
         run: |
-          echo "::error::health=${{ steps.health.outcome }} s2=${{ steps.s2.outcome }} s1s2=${{ steps.s1s2.outcome }} f2=${{ steps.f2.outcome }}; the committed files stand."
+          echo "::error::health=${{ steps.health.outcome }} s2=${{ steps.s2.outcome }} s1s2=${{ steps.s1s2.outcome }} f2=${{ steps.f2.outcome }} j6=${{ steps.j6.outcome }}; the committed files stand."
           exit 1

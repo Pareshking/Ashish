@@ -2,6 +2,7 @@
 
 ## Unreleased: takeovers, and the full audit
 
+- Portfolio's shadow books gain J6: the tenth of the S&P 500 with the best six-month return, each held six months. It counts from January 2027 and is not traded. The table's headings are shorter, so all its columns fit, and headings over percentages sit over their figures in every table.
 - Twenty-one published momentum strategies were tested on every S&P 500 member since 1972. Momentum beat the market by a wide margin until 1998 and by little since; the plainest version (six-month winners held six months) lasted best and beat the live rules in every ten-year window, with a deeper worst fall (docs/MOMENTUM_PREREG.md, stage 13). The live book is unchanged.
 - The size-weighted book was tested back to December 1996, on every S&P 500 member of the time. It led the live rules by far less than in the last ten years, trailed the S&P 500 from December 2006 to November 2016, and failed one of the conditions set beforehand (docs/MOMENTUM_PREREG.md, stage 12). The live book is unchanged.
 - Portfolio's shadow books show the size-weighted book twice: reset twice a year, as the live book is, and reset every month. The second counts from January 2027. Neither is traded.
