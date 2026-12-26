@@ -2,6 +2,8 @@
 
 ## Unreleased: takeovers, and the full audit
 
+- SanDisk's market cap is $99.6bn, not $112.0bn: Nasdaq had counted its 8-for-1 split as nine for one. Share counts are now checked against each split. No rank or holding changes.
+- Four stacks of extra filters were rerun on the S&P 500 since 2020; none passes (docs/RESEARCH_FILTERS.md). The live book is unchanged.
 - "How many stocks qualify?" on the Dashboard counts the S&P 1500's own members in every past month, no longer every stock with prices here. November's 41% now ranks below 70% of month-ends (68% before); after the weakest quarter the backtest trailed the index by 0.9 points the next month (0.7 before).
 - From the month's last close until the trades fill, Actions and the Dashboard say the list is final and name the trading day (this time Mon 4 Jan, on the 31 Dec close), instead of "if today's prices hold" and a rebalance still to come. The list itself is unchanged.
 - The extra filters were rerun on the S&P 1500's members of each date: none passes, and the sector-momentum gate, the one that had passed on today's list, is rejected (docs/RESEARCH_FILTERS.md).

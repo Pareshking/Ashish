@@ -5,11 +5,14 @@ filters"). Combinations FIXED BEFORE ANY RESULT, from the sources' recipes:
   C2  C1 + no new buys while the S&P 500 is below its 10-month SMA (Faber)
   C3  C2 + the stock's GICS sector in the stronger half by 12-month return
          + the stock's own 12-month return above the 4% risk-free rate
+  C4  C1 + same-month history (Heston & Sadka) not in the lowest fifth of the
+         members + the market gate of C2 (26 Dec 2026, TODO B20)
 
 Each against the S&P 500 book with no extra filter, Jan 2020 - last completed
 month, point-in-time S&P 500 members (data/membership_monthly.csv), the live
 record's configuration otherwise. Reported: a year, max drawdown, Sharpe,
-both halves, and a paired 63-session block bootstrap (2,000 draws).
+both halves, a paired 63-session block bootstrap (2,000 draws), the months with
+fewer than 20 names, and a yearly walk-forward from 2022.
 """
 from __future__ import annotations
 
@@ -23,7 +26,7 @@ import pandas as pd
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, ROOT)
 
-from scripts.research_filters import live_kwargs, RISK_FREE  # noqa: E402
+from scripts.research_filters import live_kwargs, RISK_FREE, walk_forward  # noqa: E402
 from src.engine import filters, membership as mem  # noqa: E402
 from src.engine.backtester import run_backtest  # noqa: E402
 from src.engine.model_record import record_sector_map  # noqa: E402
@@ -46,7 +49,8 @@ def run(name, close, h, bench, extra):
                      _benchmark_close=bench, backtest_months=months, _membership=h, stateful_history=True,
                      history_start=pd.Timestamp("2020-01-01"), research_label=(f"combo_{name}" if extra else None), **extra)
     eq = pd.Series(r["equity_curve"]).dropna()
-    return eq.pct_change().dropna()
+    names = pd.DataFrame(r["monthly"])["Holdings"].astype(float)
+    return eq.pct_change().dropna(), names
 
 
 def stats(d: pd.Series) -> dict:
@@ -59,7 +63,8 @@ def stats(d: pd.Series) -> dict:
 
 
 def main() -> int:
-    close = nse_long.load()[0].loc["2018-06-01":].astype("float64")
+    whole = nse_long.load()[0].astype("float64")
+    close = whole.loc["2018-06-01":]
     h = sp500_history()
     ever = set(h["baseline"]["symbols"]).union(*[set(c["added"]) for c in h["changes"]])
     ever |= {h["aliases"][s]["new_symbol"] for s in ever if s in h["aliases"]}
@@ -72,6 +77,10 @@ def main() -> int:
     own = filters.period_return(close, 252) > RISK_FREE
     mkt_frame = pd.DataFrame(np.repeat(market.reindex(close.index).fillna(True).to_numpy()[:, None], close.shape[1], 1),
                              index=close.index, columns=close.columns)
+    # The month before the coming one's history, as a share of the index's members then.
+    season = filters.same_month_seasonality(whole[close.columns], 10, 5).reindex(close.index).ffill()
+    member = pd.DataFrame({d: close.columns.isin(mem.members_on(h, d, canonical=True) or []) for d in close.index}, index=close.columns).T
+    s_ok = ~(season.where(member).rank(axis=1, pct=True) <= 0.2)
     combos = {
         "base": {},
         "C1": dict(_research_values=fip, research_drop=0.5, research_gate_on="buy"),
@@ -79,8 +88,10 @@ def main() -> int:
         "C3": dict(_research_values=fip, research_drop=0.5,
                    _research_gate=(mkt_frame & sector.reindex_like(close).fillna(False) & own.fillna(False)),
                    research_gate_on="buy"),
+        "C4": dict(_research_values=fip, research_drop=0.5, _research_gate=(mkt_frame & s_ok), research_gate_on="buy"),
     }
-    rets = {k: run(k, close, h, bench, v) for k, v in combos.items()}
+    runs = {k: run(k, close, h, bench, v) for k, v in combos.items()}
+    rets = {k: v[0] for k, v in runs.items()}
     df = pd.DataFrame(rets).dropna()
     b = bench.reindex(df.index).pct_change().fillna(0)
     rows = []
@@ -103,6 +114,11 @@ def main() -> int:
     print(f"{df.index[0].date()}..{df.index[-1].date()}, point-in-time S&P 500; S&P 1500 TR {sb['a_year']:.1f}% a year, "
           f"max DD {sb['max_dd']:.1f}%")
     print(out.round(2).to_string(index=False))
+    print("months under 20 names: " + ", ".join(f"{k} {int((v[1] < 20).sum())} of {len(v[1])} (fewest {v[1].min():.0f})"
+                                                for k, v in runs.items()))
+    wf = walk_forward(df.rename(columns={"base": "live"}), [k for k in df if k != "base"], 2022)
+    b0 = df["base"].reindex(wf.index)
+    print(f"walk-forward from 2022: {stats(wf)['a_year'] - stats(b0)['a_year']:+.2f} points a year; picks {wf.attrs['picks']}")
     return 0
 
 
