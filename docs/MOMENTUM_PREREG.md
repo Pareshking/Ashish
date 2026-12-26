@@ -2349,3 +2349,40 @@ The 50 bps figures come from the 10 bps run and its turnover; the report checks 
 
 **Not clean:** the second half contains 2011-2026, on which some of these changes were tried before (stages 1-9).
 **Expected:** the two filters cost most, by selling winners in short dips; ranking on return adds return and deepens the fall.
+
+### Stage 14 results (26 Dec 2026)
+
+Mean of four start days, 10 bps unless said, points a year against L; "draws" is the share of resampled histories ahead of L.
+
+| Change | 1972-1998: a year | against L (draws, starts) | 1999-2026: a year | against L (draws, starts) | Worst fall | Turnover | Passes the first half |
+|---|---|---|---|---|---|---|---|
+| **L, the live rules** | 13.9% | | 10.0% | | -47% | 480% | |
+| w12, twelve months only | 18.0% | +4.2 (100%, 4) | 8.7% | -1.3 (18%, 0) | -50% | 400% | yes |
+| ret, plain return | 17.3% | +3.5 (98%, 4) | 11.6% | +1.7 (82%, 4) | -53% | 433% | yes |
+| noFilt, neither filter | 15.0% | +1.1 (100%, 4) | 10.5% | +0.5 (85%, 3) | -48% | 443% | yes |
+| noEMA, no 50-day filter | 14.9% | +1.1 (100%, 4) | 10.3% | +0.3 (86%, 3) | -47% | 444% | yes |
+| buf80, buffer of 80 | 14.8% | +0.9 (99%, 4) | 10.1% | +0.1 (63%, 2) | -48% | 373% | yes |
+| no1m, no one-month window | 14.5% | +0.6 (98%, 4) | 9.9% | 0.0 (53%, 2) | -48% | 443% | yes |
+| noSec, no sector limit | 13.8% | -0.1 (15%, 1) | 9.8% | -0.2 (21%, 2) | -47% | 480% | no |
+| noHigh, no 52-week-high filter | 13.8% | -0.1 (22%, 2) | 10.1% | +0.2 (67%, 2) | -49% | 483% | no |
+| mon, monthly reset | 13.6% | -0.3 (5%, 0) | 10.0% | 0.0 (56%, 3) | -47% | 508% | no |
+| n50, 50 stocks | 13.6% | -0.3 (39%, 1) | 9.0% | -1.0 (19%, 0) | -44% | 388% | no |
+| buf20, no buffer | 13.0% | -0.9 (2%, 0) | 9.5% | -0.5 (15%, 1) | -47% | 652% | no |
+| w6, six months only | 12.6% | -1.3 (6%, 0) | 11.1% | +1.1 (95%, 3) | -47% | 474% | no |
+| **Combined by the rule:** noFilt + buf80 + ret + w12 | 22.2% | +8.3 (100%, 4) | 10.4% | +0.5 (54%, 3) | -62% | 154% | |
+
+**Verdict: nothing is proposed; the live rules stay.** The combined book fails the second half on draws (54%, 90% needed), start days (3 of 4)
+and depth (its worst fall is 16 points deeper). It passes at 50 bps (9.7% against 7.9%), because it trades a third as much.
+
+**Reading.**
+1. **No single filter explains the lag.** Dividing return by volatility costs most: plain return led in both halves at every start day, and also fell
+   6 points deeper. By the rule it could only be proposed as part of the combined book.
+2. The 50-day filter cost about a point a year before 1999 and 0.3 since. It did not make the worst fall shallower. The 52-week-high filter did next to nothing.
+3. **The best look-back changed sides:** twelve months led before 1999 and trailed after, six months the reverse. The mix of windows in the live
+   score is a fair hedge.
+4. The buffer earns its place, and more of it did no harm. Twice-yearly resets cost nothing.
+5. A gain of 8 points in the first half became half a point in the second. That is what choosing by past return is worth here.
+
+**Checked:** L rerun here equals stage 13's to four decimals; 50 bps from turnover is within 0.01 point of the real 50 bps runs. **Not checked:** tax, interactions
+between changes other than the one combined book; the sector limit before 2011 (sectors unknown for a third or more).
+**Expected:** right on plain return; wrong on the filters, which cost less than thought.
