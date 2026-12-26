@@ -74,7 +74,7 @@ with app_import_guard():
     from src.loaders.indices_loader import fetch_indices_data
     from src.engine.extra_universe import SYSTEM_750, SYSTEM_NAMES
     from src.core.universe_reconciliation import reconcile_symbols
-    from src.loaders.mcap_loader import fetch_market_caps
+    from src.loaders.mcap_loader import fetch_market_caps, with_market_caps
     from src.loaders.price_loader import (
         fetch_benchmark_history,
         get_market_regime,
@@ -791,6 +791,10 @@ def load_all_data(indices: list[str], system: str = SYSTEM_750,
 
     if rank_df is None:
         calc, rank_df = _build_engine_and_rank()
+    else:
+        # The published table was made at night; the caps file may have been
+        # corrected since, and the table's contract does not cover it.
+        rank_df = with_market_caps(rank_df, mcaps)
 
     return {
         "calc": calc,
