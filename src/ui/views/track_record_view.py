@@ -451,13 +451,14 @@ def render_comparison(
 # never traded; docs/MOMENTUM_PREREG.md has each one's test. ─────────────────
 
 SHADOW_BOOKS = (
-    ("data/shadow_s2.json", "shadow", "S2: volatility-scaled into SPY"),
-    ("data/shadow_s1s2.json", "shadow", "S1 + S2: residual momentum, volatility-scaled"),
-    ("data/shadow_f2.json", "f2_book", "F2: size-weighted, reset twice a year"),
-    ("data/shadow_f2_monthly.json", "f2_book", "F2 monthly: size-weighted, reset every month"),
+    ("data/shadow_s2.json", "shadow", "S2"),
+    ("data/shadow_s1s2.json", "shadow", "S1 + S2"),
+    ("data/shadow_f2.json", "f2_book", "F2 (by size)"),
+    ("data/shadow_f2_monthly.json", "f2_book", "F2 monthly"),
+    ("data/shadow_j6.json", "j6_book", "J6 (6-month winners)"),
 )
 SHADOW_LIVE_FROM = "2026-11"
-F2_MONTHLY_FROM = "2027-01"
+F2_MONTHLY_FROM = "2027-01"          # and J6
 
 
 def shadow_books_frame(root: str = ".") -> tuple[pd.DataFrame, dict]:
@@ -499,10 +500,12 @@ def render_shadow_books() -> None:
         render_saas_table(show.map(_pct).rename_axis("Month").reset_index())
         st.caption(
             "Each shadow is a rule that showed promise in the pre-registered tests "
-            "(docs/MOMENTUM_PREREG.md) but did not pass them, so it is recorded, not traded. "
+            "(docs/MOMENTUM_PREREG.md) but did not pass them in full, so it is recorded, not traded. "
             f"Months before {pd.Period(SHADOW_LIVE_FROM, freq='M').strftime('%b %Y')} are replays of a "
             "period the tests had already seen; only later months are evidence. S2 and "
-            "S1 + S2 hold part of the money in SPY when momentum is volatile; F2 weights "
-            "the same kind of book by each stock's traded value (up to 15% a name). F2 and "
-            "F2 monthly are the same book until December 2026; F2 monthly counts from "
+            "S1 + S2 hold part of the money in SPY when momentum is volatile (S1 also ranks by residual momentum); F2 weights "
+            "the same kind of book by each stock's traded value (up to 15% a name) and resets twice a year, F2 monthly every month. F2 and "
+            "F2 monthly are the same book until December 2026. J6 is another book: the tenth of "
+            "the S&P 500 with the best six-month return, a sixth of the money replaced each month, "
+            "about 130 stocks. F2 monthly and J6 count from "
             f"{pd.Period(F2_MONTHLY_FROM, freq='M').strftime('%b %Y')}.")

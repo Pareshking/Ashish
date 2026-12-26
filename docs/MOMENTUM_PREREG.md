@@ -2325,3 +2325,27 @@ against 20.8% in 1972-1998 and 10.7% against 12.5% since. **Not checked:** past 
 tax; the new rules' texts, which are from memory; smaller spin-offs booked as losses. The span since 2011 had been looked at before for most of these books.
 
 **Expected and wrong:** L was not among the better ones; CF and LV had good but not the best Sharpe (NM did).
+
+## Stage 14: which part of the live rules costs return (written 26 Dec 2026, before any run)
+
+Owner, 26 Dec 2026: "Yes" to testing the live rules' filters one by one on the 55 years. Stage 13 showed L behind the plain 20-stock
+12-1 book on the whole period (11.9% against 16.4% a year). Script: `scripts/research_live_parts.py`; data, dates, start days and
+costs as stage 13, through the engine itself.
+
+**Twelve changes, one at a time:** no 50-day average filter (noEMA); no 52-week-high filter (noHigh); neither (noFilt); no
+buffer (buf20); a buffer of 80 (buf80); no sector limit (noSec; before 2011 a third or more of the names have no known sector, so this says little);
+ranking on return instead of return over volatility (ret); back to 5% every month (mon); 50 stocks at 2% (n50); the one-month window dropped from
+the score (no1m); six months only (w6); twelve months only (w12).
+
+**Rule, fixed now.**
+- *First half, 1972-1998:* a change passes if it is ahead of L in 90% of draws, at all four start days, and at 50 bps.
+- The changes that pass are put together in one book, once. Of changes to the same setting only the one with the highest return is kept
+  (noFilt over its two halves if it passes; one of buf20, buf80 and n50; one of no1m, w6 and w12).
+- *Second half, 1999-2026:* that book is proposed to the owner if it is ahead of L in 90% of draws, at all four start days, at 50 bps, and
+  its worst fall is no more than 5 points deeper. It is judged once. If nothing passes the first half, nothing is proposed.
+- A change that looks good only in the second half is reported and not proposed.
+
+The 50 bps figures come from the 10 bps run and its turnover; the report checks that against L's real run at 50.
+
+**Not clean:** the second half contains 2011-2026, on which some of these changes were tried before (stages 1-9).
+**Expected:** the two filters cost most, by selling winners in short dips; ranking on return adds return and deepens the fall.

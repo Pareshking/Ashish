@@ -2157,6 +2157,8 @@ def render_saas_table(
             ]
         ):
             headers_html.append(f'<th class="th-center">{_esc(str(col))}</th>')
+        elif _is_pct_text_column(df[col]):
+            headers_html.append(f'<th class="th-right">{_esc(str(col))}</th>')
         elif any(
             w in c_str
             for w in [
@@ -2178,8 +2180,6 @@ def render_saas_table(
             ]
         ):
             headers_html.append(f'<th class="th-left">{_esc(str(col))}</th>')
-        elif _is_pct_text_column(df[col]):
-            headers_html.append(f'<th class="th-right">{_esc(str(col))}</th>')
         elif not pd.api.types.is_numeric_dtype(df[col]):
             # A text column's cells sit left (the generic cell below), so its
             # heading does too; it sat right over left-aligned text (F44).

@@ -1,0 +1,90 @@
+{
+ "description": "J6 forward shadow (docs/MOMENTUM_PREREG.md stage 13): recorded, not traded",
+ "rule": "top tenth of the S&P 500 by six-month return to a week before the signal, equal weight; a sixth of the book replaced each month",
+ "live_from": "2027-01",
+ "months": {
+  "2026-01": {
+   "j6_book": 0.077065,
+   "live_book": 0.15725,
+   "benchmark": 0.012881,
+   "replayed": true,
+   "recorded_on": "2026-12-26"
+  },
+  "2026-02": {
+   "j6_book": 0.042222,
+   "live_book": 0.064508,
+   "benchmark": -0.008642,
+   "replayed": true,
+   "recorded_on": "2026-12-26"
+  },
+  "2026-03": {
+   "j6_book": -0.061428,
+   "live_book": -0.067054,
+   "benchmark": -0.04938,
+   "replayed": true,
+   "recorded_on": "2026-12-26"
+  },
+  "2026-04": {
+   "j6_book": 0.193833,
+   "live_book": 0.135547,
+   "benchmark": 0.105053,
+   "replayed": true,
+   "recorded_on": "2026-12-26"
+  },
+  "2026-05": {
+   "j6_book": 0.101436,
+   "live_book": 0.039162,
+   "benchmark": 0.052626,
+   "replayed": true,
+   "recorded_on": "2026-12-26"
+  },
+  "2026-06": {
+   "j6_book": 0.083022,
+   "live_book": 0.040406,
+   "benchmark": -0.010293,
+   "replayed": true,
+   "recorded_on": "2026-12-26"
+  },
+  "2026-07": {
+   "j6_book": -0.130002,
+   "live_book": -0.11125,
+   "benchmark": 0.000348,
+   "replayed": true,
+   "recorded_on": "2026-12-26"
+  },
+  "2026-08": {
+   "j6_book": 0.042355,
+   "live_book": 0.018332,
+   "benchmark": 0.026799,
+   "replayed": true,
+   "recorded_on": "2026-12-26"
+  },
+  "2026-09": {
+   "j6_book": 0.044579,
+   "live_book": 0.021298,
+   "benchmark": -0.003293,
+   "replayed": true,
+   "recorded_on": "2026-12-26"
+  },
+  "2026-10": {
+   "j6_book": -0.058782,
+   "live_book": -0.021851,
+   "benchmark": -0.009061,
+   "replayed": true,
+   "recorded_on": "2026-12-26"
+  },
+  "2026-11": {
+   "j6_book": -0.075821,
+   "live_book": -0.07417,
+   "benchmark": -0.03017,
+   "replayed": true,
+   "recorded_on": "2026-12-26"
+  }
+ },
+ "log": [],
+ "totals": {
+  "live_book": 0.181086,
+  "j6_book": 0.236321,
+  "benchmark": 0.081201
+ }
+}
