@@ -2267,3 +2267,61 @@ monthly, with costs; **MKT**, French's market with dividends, no costs.
 
 **Expected:** the 12-1 family well ahead of the market to 2000 and little ahead since; CF and LV with the best Sharpe; TF and JTM last after costs; L among the
 better ones. No strategy or rule is added after a result is seen.
+
+### Stage 13 results (26 Dec 2026)
+
+A year, mean of four start dates, 10 bps unless said. The last day is 30 September 2026, not 30 October as planned: the
+engine's run of L closes its last month there. "Fall" is the mean of the worst falls over the whole period.
+
+| | 1972-2026 | Fall | 1972 to Feb 2011 | Since Mar 2011 | 1972-1998 | 1999-2026 | Since Nov 2006 | Whole, 50 bps | Names | Turnover |
+|---|---|---|---|---|---|---|---|---|---|---|
+| FL | 17.5% | -75% | 14.8% | 24.6% | 21.6% | 13.6% | 15.9% | 16.6% | 8 | 188% |
+| N20 | 16.4% | -66% | 16.7% | 15.6% | 22.4% | 10.9% | 10.0% | 14.4% | 20 | 440% |
+| NM | 15.7% | -56% | 17.0% | 12.4% | 21.4% | 10.4% | 10.1% | 13.8% | 100 | 424% |
+| HS | 15.3% | -63% | 17.2% | 10.6% | 20.5% | 10.4% | 9.9% | 10.7% | | |
+| QM | 15.1% | -63% | 16.2% | 12.3% | 21.9% | 8.8% | 7.7% | 14.0% | | |
+| JT | 15.0% | -59% | 15.5% | 13.8% | 20.2% | 10.2% | 9.4% | 13.3% | 50 | 386% |
+| **J6** | 14.9% | -56% | 14.8% | 15.1% | 17.4% | 12.5% | 11.6% | 14.1% | 131 | 172% |
+| RAM | 14.5% | -52% | 14.9% | 13.4% | 19.1% | 10.2% | 10.3% | 13.9% | 100 | 121% |
+| RM | 13.9% | -57% | 14.0% | 13.8% | 17.9% | 10.1% | 11.1% | 12.2% | | |
+| CF | 13.6% | -45% | 14.5% | 11.6% | 18.1% | 9.4% | 9.2% | 12.8% | 50 | 190% |
+| MAD | 13.5% | -55% | 13.8% | 12.9% | 15.9% | 11.3% | 10.4% | 11.6% | | |
+| DM | 13.2% | -45% | 14.5% | 10.0% | 16.1% | 10.4% | 9.2% | 11.8% | | |
+| FT | 13.0% | -44% | 14.3% | 9.6% | 15.8% | 10.2% | 9.2% | 11.5% | | |
+| TF | 12.9% | -61% | 14.4% | 9.1% | 18.4% | 7.7% | 7.9% | 9.4% | | |
+| TSM | 12.8% | -52% | 13.2% | 11.6% | 17.0% | 8.7% | 8.4% | 11.7% | | |
+| EW, all members | 12.4% | -60% | 12.6% | 11.8% | 14.8% | 10.0% | 10.1% | 12.2% | | |
+| JTM | 12.3% | -51% | 13.8% | 8.5% | 19.2% | 5.8% | 5.2% | 9.5% | | |
+| GH | 12.1% | -48% | 12.3% | 11.6% | 14.9% | 9.5% | 9.3% | 11.6% | | |
+| **L, the live rules** | 11.9% | -47% | 11.3% | 13.4% | 13.9% | 10.0% | 9.9% | 9.8% | 20 | |
+| LV | 11.7% | -40% | 12.2% | 10.4% | 14.7% | 8.8% | 8.8% | 11.4% | | |
+| BSC | 11.5% | -30% | 12.8% | 8.3% | 16.5% | 6.8% | 6.3% | 10.3% | | |
+| MKT, no costs | 11.2% | -55% | 10.2% | 13.8% | 13.4% | 9.1% | 11.2% | 11.2% | | |
+| MSC | 11.1% | -51% | 11.5% | 10.1% | 15.0% | 7.4% | 7.5% | 10.6% | | |
+| CL | 10.7% | -42% | 11.8% | 8.1% | 12.0% | 9.6% | 8.7% | 8.8% | | |
+
+**By the rule: none "works", none is "better than L" in full.** What each of the nearest lacks:
+- **J6:** ahead of the market and of EW on every span above and at every start date, but against EW on the unseen span in 89% of draws,
+  not 90%. Ahead of L on every span, at all start dates, at 50 bps and in 99% of draws; its fall is 9 points deeper than L's.
+- **N20, FL:** the same condition against EW (89%, 73%), and falls 20 and 28 points deeper than L's.
+- **NM, QM, RAM:** pass everything before 2011 and trail the market since.
+
+**Reading.**
+1. **Momentum was real.** The best of 21 against the market is luck with p = 0.02. In 1972-1998 every plain 12-1 book beat the market by
+   5 to 9 points a year.
+2. **Most of it has gone since.** In 1999-2026 the same books lead by about 1 to 2 points before higher costs. Without 2026, J6 since
+   March 2011 returns 13.3% against the market's 13.7%.
+3. **The plain rule with the longest hold lasted best.** J6 (six-month winners, each held six months) led the market in 75% of all
+   ten-year windows, and L in every one of them. With RAM it also trades least.
+4. **The extras did not help.** Volatility scaling, trend filters, minimum variance and the trend factor all lowered returns after 1998, although they cut the
+   falls (BSC -30%, FT -44%).
+5. **The live rules are weak on 55 years:** 0.7 points over the market, behind it at 50 bps and since November 2006, and behind the
+   plain 20-stock 12-1 book (N20) on the whole period. L falls less. Which of its filters costs the return has not been tested.
+6. **Picking the past winner did little.** The best three of 1972-1998 by return were N20, QM and FL; later 10.9%, 8.8% and 13.6% against
+   9.1%. Rank correlation between the halves: 0.26 on return, -0.47 on Sharpe.
+
+**Checked:** against Ken French's top momentum tenth (all US stocks, by value), monthly correlation JT 0.94, J6 0.91, N20 0.92; JT 20.3% a year
+against 20.8% in 1972-1998 and 10.7% against 12.5% since. **Not checked:** past trading costs, which were often above 50 bps before the 1990s;
+tax; the new rules' texts, which are from memory; smaller spin-offs booked as losses. The span since 2011 had been looked at before for most of these books.
+
+**Expected and wrong:** L was not among the better ones; CF and LV had good but not the best Sharpe (NM did).
