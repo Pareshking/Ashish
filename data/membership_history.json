@@ -3585,6 +3585,15 @@
       "removed": [
         "WHR"
       ]
+    },
+    {
+      "date": "2026-12-28",
+      "added": [
+        "SSNC"
+      ],
+      "removed": [
+        "KBR"
+      ]
     }
   ],
   "aliases": {
@@ -7989,6 +7998,15 @@
           ],
           "removed": [
             "WHR"
+          ]
+        },
+        {
+          "date": "2026-12-28",
+          "added": [
+            "SSNC"
+          ],
+          "removed": [
+            "KBR"
           ]
         }
       ]
